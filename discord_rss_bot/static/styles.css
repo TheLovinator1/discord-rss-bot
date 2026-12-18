@@ -16,6 +16,7 @@ body {
 
 .interval-input {
     max-width: 120px;
+    width: 100px;
 }
 
 .image-limit-control {
@@ -34,6 +35,21 @@ body {
     border: 1px solid #2a2a2a;
     border-radius: 4px;
     padding: 0 0.35rem;
+}
+
+.delivery-mode-btn--left {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.delivery-mode-btn--right {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+
+.delivery-mode-btn--disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 .status-chip {
@@ -137,6 +153,17 @@ body {
     gap: 0;
     border: 1px solid #2f2f2f;
     background: #1b1b1b;
+}
+
+.filter-preview__image-container {
+    max-width: 600px;
+    max-height: 300px;
+    overflow: hidden;
+}
+
+.filter-preview__image {
+    object-fit: cover;
+    height: 100%;
 }
 
 .filter-preview__field-row {

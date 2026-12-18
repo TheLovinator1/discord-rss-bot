@@ -76,7 +76,8 @@
                         </div>
                         {% if is_hoyolab_feed %}
                             <div class="col-12">
-                                <label for="blacklist_channel_id" class="form-label">Block if Hoyolab channel ID is</label>
+                                <label for="blacklist_channel_id"
+                                       class="form-label">Block if Hoyolab channel ID is</label>
                                 <div class="p-3 border border-dark rounded-0 form-text mb-2">
                                     <p class="mb-0">Comma separated numeric channel IDs.</p>
                                 </div>
@@ -86,7 +87,8 @@
                                        id="blacklist_channel_id"
                                        value="{{ blacklist_channel_id }}" />
                                 {% if known_channels %}
-                                    <label for="blacklist_channel_id_picker" class="form-label mt-2">Known channels for this feed</label>
+                                    <label for="blacklist_channel_id_picker"
+                                           class="form-label mt-2">Known channels for this feed</label>
                                     <select multiple
                                             class="form-select bg-dark border-dark text-muted"
                                             id="blacklist_channel_id_picker"
@@ -121,14 +123,16 @@
                                       rows="3">{{ regex_blacklist_title }}</textarea>
                         </div>
                         <div class="col-12">
-                            <label for="regex_blacklist_summary" class="form-label">Block if summary matches regex</label>
+                            <label for="regex_blacklist_summary"
+                                   class="form-label">Block if summary matches regex</label>
                             <textarea name="regex_blacklist_summary"
                                       class="form-control bg-dark border-dark text-muted"
                                       id="regex_blacklist_summary"
                                       rows="3">{{ regex_blacklist_summary }}</textarea>
                         </div>
                         <div class="col-12">
-                            <label for="regex_blacklist_content" class="form-label">Block if content matches regex</label>
+                            <label for="regex_blacklist_content"
+                                   class="form-label">Block if content matches regex</label>
                             <textarea name="regex_blacklist_content"
                                       class="form-control bg-dark border-dark text-muted"
                                       id="regex_blacklist_content"

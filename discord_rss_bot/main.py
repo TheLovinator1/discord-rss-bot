@@ -26,6 +26,7 @@ import httpx2
 import sentry_sdk
 import uvicorn
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from fastapi import BackgroundTasks
 from fastapi import Depends
 from fastapi import FastAPI
 from fastapi import File
@@ -49,6 +50,7 @@ from reader import Reader
 from reader import ReaderError
 from reader import TagNotFoundError
 from reader import opml
+from sentry_sdk.integrations.logging import LoggingIntegration
 from starlette.responses import RedirectResponse
 from starlette.responses import Response as StarletteResponse
 
@@ -75,7 +77,6 @@ from discord_rss_bot.extensions.storage import set_enabled_extensions_for_feed a
 from discord_rss_bot.extensions.youtube import extract_youtube_video_id
 from discord_rss_bot.extensions.youtube import is_youtube_feed_url
 from discord_rss_bot.feeds import FeedUpdateError
-from discord_rss_bot.feeds import JsonValue
 from discord_rss_bot.feeds import SentWebhookRecord
 from discord_rss_bot.feeds import coerce_media_gallery_image_limit
 from discord_rss_bot.feeds import coerce_webhook_text_length_limit
@@ -119,7 +120,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
     from collections.abc import Iterable
 
-    from reader.types import JSONType
+    from reader.types import JSON
 
 
 class PreviewFieldRow(TypedDict):
@@ -209,11 +210,31 @@ def get_reader_dependency() -> Reader:
     return get_reader()
 
 
+def _get_webhooks(reader: Reader) -> list[dict[str, str]]:
+    """Return the configured global webhooks as a list of dicts."""
+    raw_webhooks: JSON = reader.get_tag((), "webhooks", [])
+    if not isinstance(raw_webhooks, list):
+        return []
+    return cast("list[dict[str, str]]", raw_webhooks)
+
+
 def has_webhooks() -> bool:
     """Return whether at least one global webhook is configured."""
     reader: Reader = get_reader()
-    webhooks = list(reader.get_tag((), "webhooks", []))
+    webhooks: list[dict[str, str]] = _get_webhooks(reader)
     return bool(webhooks)
+
+
+def has_feeds() -> bool:
+    """Return whether at least one feed is configured."""
+    reader: Reader = get_reader()
+    try:
+        total: int | None = reader.get_feed_counts().total
+    except Exception:
+        logger.exception("Failed to check whether any feeds exist")
+        return False
+    else:
+        return total is not None and total > 0
 
 
 # Time constants for relative time formatting
@@ -302,6 +323,7 @@ templates.env.filters["relative_time"] = relative_time
 templates.env.filters["feed_display_name"] = get_feed_display_name
 templates.env.globals["get_backup_path"] = get_backup_path  # pyright: ignore[reportArgumentType]
 templates.env.globals["has_webhooks"] = has_webhooks  # pyright: ignore[reportArgumentType]
+templates.env.globals["has_feeds"] = has_feeds  # pyright: ignore[reportArgumentType]
 templates.env.globals["render_tag_reference_html"] = render_tag_reference_html  # pyright: ignore[reportArgumentType]
 
 
@@ -431,7 +453,7 @@ def _resolve_webhook_url(reader: Reader, webhook_name: str | None) -> str:
     """
     if not webhook_name:
         return ""
-    hooks = cast("list[dict[str, str]]", list(reader.get_tag((), "webhooks", [])))
+    hooks = _get_webhooks(reader)
     for hook in hooks:
         if hook.get("name") == webhook_name.strip():
             return hook.get("url", "").strip()
@@ -511,9 +533,9 @@ def get_global_delivery_mode(reader: Reader) -> str:
 def get_autodiscover_links(
     reader: Reader,
     feed_url: str,
-    stored_links: JsonValue = None,
+    stored_links: JSON = None,
 ) -> list[AutodiscoverLink]:
-    """Return valid autodiscovered links stored for a failed feed update.
+    """Return valid auto-discovered links stored for a failed feed update.
 
     Args:
         reader: The Reader instance.
@@ -572,7 +594,7 @@ async def post_add_webhook(
         HTTPException: If the webhook already exists.
     """
     # Get current webhooks from the database if they exist otherwise use an empty list.
-    webhooks = list(reader.get_tag((), "webhooks", []))
+    webhooks = _get_webhooks(reader)
 
     # Webhooks are stored as a list of dictionaries.
     # Example: [{"name": "webhook_name", "url": "webhook_url"}]
@@ -620,7 +642,7 @@ async def post_delete_webhook(
     # TODO(TheLovinator): Check if the webhook is in use by any feeds before deleting it.
     # TODO(TheLovinator): Replace HTTPException with a custom exception for both of these.
     # Get current webhooks from the database if they exist otherwise use an empty list.
-    webhooks = list(reader.get_tag((), "webhooks", []))
+    webhooks = _get_webhooks(reader)
 
     # Webhooks are stored as a list of dictionaries.
     # Example: [{"name": "webhook_name", "url": "webhook_url"}]
@@ -726,7 +748,7 @@ async def post_attach_feed_webhook(
         raise HTTPException(status_code=404, detail="Feed not found") from e
 
     webhook_url: str = ""
-    hooks = cast("list[dict[str, str]]", list(reader.get_tag((), "webhooks", [])))
+    hooks = _get_webhooks(reader)
     for hook in hooks:
         if hook.get("name") == selected_webhook_name:
             webhook_url = hook.get("url", "").strip()
@@ -1426,12 +1448,12 @@ async def post_set_custom(
     Returns:
         RedirectResponse: Redirect to the feed page.
     """
-    our_custom_message: JSONType | str = custom_message.strip()
-    our_custom_message = typing.cast("JSONType", our_custom_message)
+    our_custom_message: JSON | str = custom_message.strip()
+    our_custom_message = typing.cast("JSON", our_custom_message)
 
     # Store raw values; blank/invalid values are ignored when building the Discord payload.
-    reader.set_tag(feed_url, "message_username", typing.cast("JSONType", message_username.strip()))
-    reader.set_tag(feed_url, "message_avatar_url", typing.cast("JSONType", message_avatar_url.strip()))
+    reader.set_tag(feed_url, "message_username", typing.cast("JSON", message_username.strip()))
+    reader.set_tag(feed_url, "message_avatar_url", typing.cast("JSON", message_avatar_url.strip()))
 
     clean_feed_url: str = feed_url.strip()
     feed: Feed = reader.get_feed(clean_feed_url)
@@ -1866,7 +1888,7 @@ async def post_set_feed_media_gallery_image_limit(
     """
     clean_feed_url: str = feed_url.strip()
     clean_image_limit: int = coerce_media_gallery_image_limit(image_limit)
-    clean_image_limit_json: JSONType = cast("JSONType", clean_image_limit)
+    clean_image_limit_json: JSON = cast("JSON", clean_image_limit)
 
     try:
         reader.get_feed(clean_feed_url)
@@ -1898,7 +1920,7 @@ async def post_set_feed_webhook_text_length_limit(
     """
     clean_feed_url: str = feed_url.strip()
     clean_text_length_limit: int = coerce_webhook_text_length_limit(text_length_limit)
-    clean_text_length_limit_json: JSONType = cast("JSONType", clean_text_length_limit)
+    clean_text_length_limit_json: JSON = cast("JSON", clean_text_length_limit)
 
     try:
         reader.get_feed(clean_feed_url)
@@ -2050,16 +2072,28 @@ async def post_reset_update_interval(
     return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
 
 
+def _refresh_feed_schedules(reader: Reader, feed_urls: list[str]) -> None:
+    """Force-update feeds so their stored update_after uses the new interval."""
+    for feed_url in feed_urls:
+        try:
+            reader.update_feed(feed_url)
+            logger.info("Updated feed after interval change: %s", feed_url)
+        except Exception:
+            logger.exception("Failed to update feed after interval change: %s", feed_url)
+
+
 @app.post("/set_global_update_interval")
 async def post_set_global_update_interval(
     interval_minutes: Annotated[int, Form()],
     reader: Annotated[Reader, Depends(get_reader_dependency)],
+    background_tasks: BackgroundTasks,
 ) -> RedirectResponse:
     """Set the global default update interval.
 
     Args:
         interval_minutes: The update interval in minutes.
         reader: The Reader instance.
+        background_tasks: Background tasks runner.
 
     Returns:
         RedirectResponse: Redirect to the settings page.
@@ -2069,6 +2103,12 @@ async def post_set_global_update_interval(
 
     reader.set_tag((), ".reader.update", {"interval": interval_minutes})  # pyright: ignore[reportArgumentType]
     commit_state_change(reader, f"Set global update interval to {interval_minutes} minutes")
+
+    # Existing feeds keep their old update_after until refreshed; recalculate it.
+    feed_urls: list[str] = [feed.url for feed in reader.get_feeds()]
+    if feed_urls:
+        background_tasks.add_task(_refresh_feed_schedules, reader, feed_urls)
+
     return RedirectResponse(url="/settings", status_code=303)
 
 
@@ -2133,7 +2173,7 @@ async def post_set_global_webhook_text_length_limit(
         RedirectResponse: Redirect to the settings page.
     """
     clean_text_length_limit: int = coerce_webhook_text_length_limit(text_length_limit)
-    clean_text_length_limit_json: JSONType = cast("JSONType", clean_text_length_limit)
+    clean_text_length_limit_json: JSON = cast("JSON", clean_text_length_limit)
 
     reader.set_tag((), "webhook_text_length_limit", clean_text_length_limit_json)  # pyright: ignore[reportArgumentType]
     commit_state_change(reader, f"Set global webhook text length limit to {clean_text_length_limit}")
@@ -2192,7 +2232,7 @@ async def get_feed(  # ruff:ignore[complex-structure, too-many-branches, too-man
     except FeedNotFoundError as e:
         raise HTTPException(status_code=404, detail=f"Feed '{clean_feed_url}' not found.\n\n{e}") from e
 
-    webhooks: list[dict[str, str]] = cast("list[dict[str, str]]", list(reader.get_tag((), "webhooks", [])))
+    webhooks: list[dict[str, str]] = _get_webhooks(reader)
     current_webhook_url: str = str(reader.get_tag(feed.url, "webhook", "")).strip()
     current_webhook_name: str = ""
     for hook in webhooks:
@@ -2599,7 +2639,7 @@ async def get_webhooks(
     """
     hooks_with_data: list[WebhookInfo] = []
 
-    webhook_list = list(reader.get_tag((), "webhooks", []))
+    webhook_list = _get_webhooks(reader)
     for hook in webhook_list:
         if not isinstance(hook, dict):
             logger.error("Webhook is not a dict: %s", hook)
@@ -2638,7 +2678,7 @@ async def get_sent_webhooks(
         reverse=True,
     )
 
-    webhooks: list[dict[str, str]] = cast("list[dict[str, str]]", list(reader.get_tag((), "webhooks", [])))
+    webhooks: list[dict[str, str]] = _get_webhooks(reader)
     webhook_names: dict[str, str] = {
         hook.get("url", ""): hook.get("name", "") for hook in webhooks if isinstance(hook, dict)
     }
@@ -2693,9 +2733,9 @@ def make_context_index(request: Request, message: str = "", reader: Reader | Non
             dict: The context for the index page.
     """
     effective_reader: Reader = reader or get_reader_dependency()
-    hooks: list[dict[str, str]] = cast("list[dict[str, str]]", list(effective_reader.get_tag((), "webhooks", [])))
+    hooks: list[dict[str, str]] = _get_webhooks(effective_reader)
 
-    feed_list: list[dict[str, JSONType | Feed | str]] = []
+    feed_list: list[dict[str, JSON | Feed | str]] = []
     broken_feeds: list[Feed] = []
     feeds_without_attached_webhook: list[Feed] = []
 
@@ -2859,7 +2899,7 @@ def _get_grouped_feeds(reader: Reader) -> list[dict[str, typing.Any]]:
     Returns:
         list[dict]: Grouped feeds with pre-computed indices for template rendering.
     """
-    hooks: list[dict[str, str]] = cast("list[dict[str, str]]", list(reader.get_tag((), "webhooks", [])))
+    hooks: list[dict[str, str]] = _get_webhooks(reader)
 
     feeds_by_webhook: dict[str, list[Feed]] = {}
     orphaned: list[Feed] = []
@@ -2909,7 +2949,7 @@ async def get_mass(
     Returns:
         HTMLResponse: The mass operations page.
     """
-    hooks: list[dict[str, str]] = cast("list[dict[str, str]]", list(reader.get_tag((), "webhooks", [])))
+    hooks: list[dict[str, str]] = _get_webhooks(reader)
 
     context: dict[str, typing.Any] = {
         "request": request,
@@ -2936,12 +2976,12 @@ def _create_and_tag_feed(reader: Reader, feed_url: str, webhook_url: str) -> str
 
     reader.set_tag(clean_url, "webhook", webhook_url)  # pyright: ignore[reportArgumentType]
     reader.set_tag(clean_url, "save_sent_webhooks", True)  # pyright: ignore[reportArgumentType]
-    reader.set_tag(clean_url, "media_gallery_image_limit", cast("JSONType", 1))
+    reader.set_tag(clean_url, "media_gallery_image_limit", cast("JSON", 1))
 
     global_webhook_text_length_limit: int = coerce_webhook_text_length_limit(
-        cast("JsonValue", reader.get_tag((), "webhook_text_length_limit", 4000)),  # pyright: ignore[reportArgumentType]
+        cast("JSON", reader.get_tag((), "webhook_text_length_limit", 4000)),  # pyright: ignore[reportArgumentType]
     )
-    reader.set_tag(clean_url, "webhook_text_length_limit", cast("JSONType", global_webhook_text_length_limit))
+    reader.set_tag(clean_url, "webhook_text_length_limit", cast("JSON", global_webhook_text_length_limit))
     reader.set_tag(clean_url, "custom_message", default_custom_message)  # pyright: ignore[reportArgumentType]
 
     global_screenshot_layout: str = str(reader.get_tag((), "screenshot_layout", "desktop")).strip().lower()
@@ -2998,7 +3038,7 @@ def _modify_single_feed(  # ruff:ignore[complex-structure, too-many-branches, to
         result["success"] = True
         result["action_taken"] = "Unpaused"
     elif modify_action == "change_webhook":
-        webhooks: list[dict[str, str]] = cast("list[dict[str, str]]", list(reader.get_tag((), "webhooks", [])))
+        webhooks: list[dict[str, str]] = _get_webhooks(reader)
         webhook_url: str = ""
         for hook in webhooks:
             if hook["name"] == modify_value:
@@ -3051,7 +3091,7 @@ def _modify_single_feed(  # ruff:ignore[complex-structure, too-many-branches, to
         else:
             reader.set_tag(url, ".reader.update", {"interval": interval})  # pyright: ignore[reportArgumentType]
             result["success"] = True
-            result["action_taken"] = f"Update interval set to {interval} minute(s)"  # ruff:ignore[hardcoded-sql-expression]
+            result["action_taken"] = f"Update interval set to {interval} minute(s)"  # ruff:ignore[suspicious-sql-string-construction]
     else:
         result["error"] = f"Unknown action: {modify_action}"
 
@@ -3109,7 +3149,7 @@ async def post_mass_create(  # ruff:ignore[complex-structure]
     urls: list[str] = [url.strip() for url in feed_urls.strip().split("\n") if url.strip()]
     results: list[dict[str, typing.Any]] = []
 
-    webhooks: list[dict[str, str]] = cast("list[dict[str, str]]", list(reader.get_tag((), "webhooks", [])))
+    webhooks: list[dict[str, str]] = _get_webhooks(reader)
 
     # Resolve webhook name to URL once for all feeds
     webhook_url: str = ""
@@ -3194,7 +3234,7 @@ async def post_mass_delete(
             result["success"] = True
         except FeedNotFoundError:
             result["error"] = "Feed not found"
-        except Exception as e:  # ruff:ignore[blind-except]
+        except Exception as e:  # ruff:ignore[catch-exception-or-base-exception]
             result["error"] = str(e)[:200]
         results.append(result)
 
@@ -3202,7 +3242,7 @@ async def post_mass_delete(
     if deleted_count > 0:
         commit_state_change(reader, f"Mass delete {deleted_count} feed(s)")
 
-    webhooks: list[dict[str, str]] = cast("list[dict[str, str]]", list(reader.get_tag((), "webhooks", [])))
+    webhooks: list[dict[str, str]] = _get_webhooks(reader)
 
     failed_count: int = len(results) - deleted_count
     context: dict[str, typing.Any] = {
@@ -3221,6 +3261,7 @@ async def post_mass_delete(
 async def post_mass_modify(
     request: Request,
     reader: Annotated[Reader, Depends(get_reader_dependency)],
+    background_tasks: BackgroundTasks,
     feed_urls: Annotated[list[str] | None, Form()] = None,
     modify_action: Annotated[str, Form()] = "",
     modify_value: Annotated[str, Form()] = "",
@@ -3230,6 +3271,7 @@ async def post_mass_modify(
     Args:
         request: The request object.
         reader: The Reader instance.
+        background_tasks: Background tasks runner.
         feed_urls: List of feed URLs to modify.
         modify_action: The action to perform (pause, unpause, change_webhook, etc.).
         modify_value: The value for the action.
@@ -3239,13 +3281,16 @@ async def post_mass_modify(
     """
     feed_urls_list: list[str] = feed_urls if feed_urls is not None else []
     results: list[dict[str, typing.Any]] = []
+    rescheduled_feed_urls: list[str] = []
 
     for url in feed_urls_list:
         try:
             result = _modify_single_feed(reader, url, modify_action, modify_value)
+            if result["success"] and modify_action == "update_interval":
+                rescheduled_feed_urls.append(url)
         except Exception as e:
             logger.exception("Failed to modify feed %s", url)
-            result = {"url": url, "success": False, "error": str(e)[:200], "action_taken": ""}
+            result: dict[str, str | bool] = {"url": url, "success": False, "error": str(e)[:200], "action_taken": ""}
         results.append(result)
 
     modified_count: int = sum(1 for r in results if r["success"])
@@ -3253,7 +3298,10 @@ async def post_mass_modify(
     if modified_count > 0:
         commit_state_change(reader, f"Mass modify {modified_count} feed(s)")
 
-    webhooks = cast("list[dict[str, str]]", list(reader.get_tag((), "webhooks", [])))
+    if rescheduled_feed_urls:
+        background_tasks.add_task(_refresh_feed_schedules, reader, rescheduled_feed_urls)
+
+    webhooks = _get_webhooks(reader)
 
     context: dict[str, typing.Any] = {
         "request": request,
@@ -3357,7 +3405,7 @@ def modify_webhook(
 
     """
     # Get current webhooks from the database if they exist otherwise use an empty list.
-    webhooks = list(reader.get_tag((), "webhooks", []))
+    webhooks = _get_webhooks(reader)
 
     # Webhooks are stored as a list of dictionaries.
     # Example: [{"name": "webhook_name", "url": "webhook_url"}]
@@ -3435,8 +3483,8 @@ def create_webhook_feed_url_preview(
     webhook_feeds: list[Feed],
     replace_from: str,
     replace_to: str,
-    resolve_urls: bool,  # ruff:ignore[boolean-type-hint-positional-argument]
-    force_update: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]
+    resolve_urls: bool,  # ruff:ignore[boolean-annotated-positional-parameter]
+    force_update: bool = False,  # ruff:ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default]
     existing_feed_urls: set[str] | None = None,
 ) -> list[dict[str, str | bool | None]]:
     """Create preview rows for bulk feed URL replacement.
@@ -3502,8 +3550,8 @@ def build_webhook_mass_update_context(
     all_feeds: list[Feed],
     replace_from: str,
     replace_to: str,
-    resolve_urls: bool,  # ruff:ignore[boolean-type-hint-positional-argument]
-    force_update: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]
+    resolve_urls: bool,  # ruff:ignore[boolean-annotated-positional-parameter]
+    force_update: bool = False,  # ruff:ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default]
 ) -> dict[str, str | bool | int | list[dict[str, str | bool | None]] | dict[str, int]]:
     """Build context data used by the webhook mass URL update preview UI.
 
@@ -3564,8 +3612,8 @@ async def get_webhook_entries_mass_update_preview(
     reader: Annotated[Reader, Depends(get_reader_dependency)],
     replace_from: str = "",
     replace_to: str = "",
-    resolve_urls: bool = True,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]
-    force_update: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]
+    resolve_urls: bool = True,  # ruff:ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default]
+    force_update: bool = False,  # ruff:ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default]
 ) -> HTMLResponse:
     """Render the mass-update preview fragment for a webhook using HTMX.
 
@@ -3611,8 +3659,8 @@ async def get_webhook_entries(  # ruff:ignore[complex-structure, too-many-locals
     starting_after: str = "",
     replace_from: str = "",
     replace_to: str = "",
-    resolve_urls: bool = True,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]
-    force_update: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]
+    resolve_urls: bool = True,  # ruff:ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default]
+    force_update: bool = False,  # ruff:ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default]
     message: str = "",
 ) -> HTMLResponse:
     """Get all latest entries from all feeds for a specific webhook.
@@ -3638,7 +3686,7 @@ async def get_webhook_entries(  # ruff:ignore[complex-structure, too-many-locals
     clean_webhook_url: str = webhook_url.strip()
 
     # Get the webhook name from the webhooks list
-    webhooks: list[dict[str, str]] = cast("list[dict[str, str]]", list(reader.get_tag((), "webhooks", [])))
+    webhooks: list[dict[str, str]] = _get_webhooks(reader)
     webhook_name: str = ""
     for hook in webhooks:
         if hook["url"] == clean_webhook_url:
@@ -3739,8 +3787,8 @@ async def post_bulk_change_feed_urls(  # ruff:ignore[complex-structure, too-many
     replace_from: Annotated[str, Form()],
     reader: Annotated[Reader, Depends(get_reader_dependency)],
     replace_to: Annotated[str, Form()] = "",
-    resolve_urls: Annotated[bool, Form()] = True,  # ruff:ignore[boolean-default-value-positional-argument]
-    force_update: Annotated[bool, Form()] = False,  # ruff:ignore[boolean-default-value-positional-argument]
+    resolve_urls: Annotated[bool, Form()] = True,  # ruff:ignore[boolean-positional-parameter-default]
+    force_update: Annotated[bool, Form()] = False,  # ruff:ignore[boolean-positional-parameter-default]
 ) -> RedirectResponse:
     """Bulk-change feed URLs attached to a webhook.
 
@@ -3765,7 +3813,7 @@ async def post_bulk_change_feed_urls(  # ruff:ignore[complex-structure, too-many
     if not clean_replace_from:
         raise HTTPException(status_code=400, detail="replace_from cannot be empty")
 
-    webhooks: list[dict[str, str]] = cast("list[dict[str, str]]", list(reader.get_tag((), "webhooks", [])))
+    webhooks: list[dict[str, str]] = _get_webhooks(reader)
     if not any(hook["url"] == clean_webhook_url for hook in webhooks):
         raise HTTPException(status_code=404, detail=f"Webhook not found: {clean_webhook_url}")
 
@@ -3869,9 +3917,16 @@ async def post_bulk_change_feed_urls(  # ruff:ignore[complex-structure, too-many
 if __name__ == "__main__":
     sentry_sdk.init(
         dsn="https://6e77a0d7acb9c7ea22e85a375e0ff1f4@o4505228040339456.ingest.us.sentry.io/4508792887967744",
-        send_default_pii=True,
         traces_sample_rate=1.0,
-        _experiments={"continuous_profiling_auto_start": True},
+        profile_session_sample_rate=1.0,
+        profile_lifecycle="trace",
+        integrations=[
+            LoggingIntegration(
+                breadcrumb_level=logging.INFO,
+                event_level=logging.ERROR,
+                level=None,
+            ),
+        ],
     )
 
     uvicorn.run(

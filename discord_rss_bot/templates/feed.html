@@ -142,6 +142,7 @@
                                class="btn btn-primary btn-sm">Update</a>
                             <form action="/remove" method="post" class="d-inline">
                                 <button class="btn btn-danger btn-sm"
+                                        type="submit"
                                         name="feed_url"
                                         value="{{ feed.url }}"
                                         onclick="return confirm('Are you sure you want to delete this feed?')">
@@ -151,12 +152,16 @@
                             {% if not feed.updates_enabled %}
                                 <form action="/unpause" method="post" class="d-inline">
                                     <button class="btn btn-secondary btn-sm"
+                                            type="submit"
                                             name="feed_url"
                                             value="{{ feed.url }}">Unpause</button>
                                 </form>
                             {% else %}
                                 <form action="/pause" method="post" class="d-inline">
-                                    <button class="btn btn-danger btn-sm" name="feed_url" value="{{ feed.url }}">Pause</button>
+                                    <button class="btn btn-danger btn-sm"
+                                            type="submit"
+                                            name="feed_url"
+                                            value="{{ feed.url }}">Pause</button>
                                 </form>
                             {% endif %}
                         </div>
@@ -182,21 +187,19 @@
                                         <div class="d-flex" role="group" aria-label="Delivery mode">
                                             {% if delivery_mode != "embed" %}
                                                 <form action="/use_embed" method="post" class="d-inline">
-                                                    <button class="btn btn-outline-light btn-sm"
-                                                            style="border-top-right-radius: 0;
-                                                                   border-bottom-right-radius: 0"
+                                                    <button class="btn btn-outline-light btn-sm delivery-mode-btn--left"
+                                                            type="submit"
                                                             name="feed_url"
                                                             value="{{ feed.url }}">Embed</button>
                                                 </form>
                                             {% else %}
-                                                <span class="btn btn-primary btn-sm disabled"
-                                                      style="border-top-right-radius: 0;
-                                                             border-bottom-right-radius: 0">Embed</span>
+                                                <span class="btn btn-primary btn-sm disabled delivery-mode-btn--left">Embed</span>
                                             {% endif %}
                                             {% if chromium_installed %}
                                                 {% if delivery_mode != "screenshot" %}
                                                     <form action="/use_screenshot" method="post" class="d-inline">
                                                         <button class="btn btn-outline-light btn-sm rounded-0"
+                                                                type="submit"
                                                                 name="feed_url"
                                                                 value="{{ feed.url }}">Screenshot</button>
                                                     </form>
@@ -204,23 +207,18 @@
                                                     <span class="btn btn-primary btn-sm disabled rounded-0">Screenshot</span>
                                                 {% endif %}
                                             {% else %}
-                                                <span class="btn btn-outline-light btn-sm rounded-0"
-                                                      title="Playwright Chromium is not installed. Run 'uv run playwright install chromium' to enable."
-                                                      style="opacity: 0.5;
-                                                             cursor: not-allowed">Screenshot</span>
+                                                <span class="btn btn-outline-light btn-sm rounded-0 delivery-mode-btn--disabled"
+                                                      title="Playwright Chromium is not installed. Run 'uv run playwright install chromium' to enable.">Screenshot</span>
                                             {% endif %}
                                             {% if delivery_mode != "text" %}
                                                 <form action="/use_text" method="post" class="d-inline">
-                                                    <button class="btn btn-outline-light btn-sm"
-                                                            style="border-top-left-radius: 0;
-                                                                   border-bottom-left-radius: 0"
+                                                    <button class="btn btn-outline-light btn-sm delivery-mode-btn--right"
+                                                            type="submit"
                                                             name="feed_url"
                                                             value="{{ feed.url }}">Text</button>
                                                 </form>
                                             {% else %}
-                                                <span class="btn btn-primary btn-sm disabled"
-                                                      style="border-top-left-radius: 0;
-                                                             border-bottom-left-radius: 0">Text</span>
+                                                <span class="btn btn-primary btn-sm disabled delivery-mode-btn--right">Text</span>
                                             {% endif %}
                                         </div>
                                         {% if not chromium_installed %}
@@ -237,14 +235,20 @@
                                             <div class="d-flex flex-wrap gap-2">
                                                 {% if screenshot_layout == "mobile" %}
                                                     <span class="btn btn-primary btn-sm disabled">Mobile</span>
-                                                    <form action="/use_screenshot_desktop" method="post" class="d-inline">
+                                                    <form action="/use_screenshot_desktop"
+                                                          method="post"
+                                                          class="d-inline">
                                                         <button class="btn btn-outline-light btn-sm"
+                                                                type="submit"
                                                                 name="feed_url"
                                                                 value="{{ feed.url }}">Desktop</button>
                                                     </form>
                                                 {% else %}
-                                                    <form action="/use_screenshot_mobile" method="post" class="d-inline">
+                                                    <form action="/use_screenshot_mobile"
+                                                          method="post"
+                                                          class="d-inline">
                                                         <button class="btn btn-outline-light btn-sm"
+                                                                type="submit"
                                                                 name="feed_url"
                                                                 value="{{ feed.url }}">Mobile</button>
                                                     </form>
@@ -276,7 +280,8 @@
                                             <input type="hidden" name="feed_url" value="{{ feed.url }}" />
                                             <label class="form-label small text-muted mb-2" for="image_limit">
                                                 Images per entry:
-                                                <output name="image_limit_value" for="image_limit">{{ media_gallery_image_limit }}</output>
+                                                <output name="image_limit_value"
+                                                        for="image_limit">{{ media_gallery_image_limit }}</output>
                                             </label>
                                             <div class="d-flex flex-wrap align-items-center gap-3">
                                                 <div class="flex-grow-1 image-limit-control">
@@ -295,7 +300,8 @@
                                                         <span>{{ max_media_gallery_items }}</span>
                                                     </div>
                                                 </div>
-                                                <button class="btn btn-outline-light btn-sm" type="submit">Save image limit</button>
+                                                <button class="btn btn-outline-light btn-sm"
+                                                        type="submit">Save image limit</button>
                                             </div>
                                         </form>
                                     </section>
@@ -316,7 +322,8 @@
                                             <input type="hidden" name="feed_url" value="{{ feed.url }}" />
                                             <div class="d-flex flex-wrap align-items-end gap-3">
                                                 <div>
-                                                    <label class="form-label small text-muted mb-2" for="text_length_limit">Max characters</label>
+                                                    <label class="form-label small text-muted mb-2"
+                                                           for="text_length_limit">Max characters</label>
                                                     <input id="text_length_limit"
                                                            class="form-control form-control-sm bg-dark border-dark text-light"
                                                            type="number"
@@ -328,7 +335,8 @@
                                                            aria-describedby="textDeliveryHelp"
                                                            required />
                                                 </div>
-                                                <button class="btn btn-outline-light btn-sm" type="submit">Save text limit</button>
+                                                <button class="btn btn-outline-light btn-sm"
+                                                        type="submit">Save text limit</button>
                                             </div>
                                         </form>
                                     </section>
@@ -391,7 +399,8 @@
                                                         </option>
                                                     {% endfor %}
                                                 </select>
-                                                <button class="btn btn-outline-light btn-sm" type="submit">Save webhook</button>
+                                                <button class="btn btn-outline-light btn-sm"
+                                                        type="submit">Save webhook</button>
                                             </form>
                                         {% else %}
                                             <p class="text-muted small mb-2">Add a webhook first to attach this feed.</p>
@@ -446,18 +455,19 @@
                                                 <input type="hidden" name="feed_url" value="{{ feed.url }}" />
                                                 <input type="number"
                                                        class="form-control form-control-sm interval-input"
-                                                       style="width: 100px"
                                                        name="interval_minutes"
                                                        placeholder="Minutes"
                                                        min="1"
                                                        value="{{ feed_interval if feed_interval else global_interval }}"
                                                        required />
-                                                <button class="btn btn-primary btn-sm" type="submit">Set Interval</button>
+                                                <button class="btn btn-primary btn-sm"
+                                                        type="submit">Set Interval</button>
                                             </form>
                                             {% if feed_interval %}
                                                 <form action="/reset_update_interval" method="post" class="d-inline">
                                                     <input type="hidden" name="feed_url" value="{{ feed.url }}" />
-                                                    <button class="btn btn-secondary btn-sm" type="submit">Reset to Global Default</button>
+                                                    <button class="btn btn-secondary btn-sm"
+                                                            type="submit">Reset to Global Default</button>
                                                 </form>
                                             {% endif %}
                                         </div>

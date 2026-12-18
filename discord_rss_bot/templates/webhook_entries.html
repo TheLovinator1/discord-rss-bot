@@ -37,7 +37,8 @@
                     </li>
                     <li>
                         <strong>Webhook:</strong>
-                        <a class="text-muted" href="{{ hook_info.url }}">{{ hook_info.url | replace('https://discord.com/api/webhooks', '') }}</a>
+                        <a class="text-muted"
+                           href="{{ hook_info.url }}">{{ hook_info.url | replace('https://discord.com/api/webhooks', '') }}</a>
                     </li>
                 </ul>
                 <form action="/modify_webhook" method="post" class="row g-3 mb-3">
@@ -100,7 +101,8 @@
                                id="resolve_urls"
                                name="resolve_urls"
                                {% if resolve_urls %}checked{% endif %} />
-                        <label class="form-check-label small" for="resolve_urls">Resolve final URL with redirects</label>
+                        <label class="form-check-label small"
+                               for="resolve_urls">Resolve final URL with redirects</label>
                     </div>
                     <div class="col-12 form-check ms-1">
                         <input class="form-check-input"
@@ -109,7 +111,8 @@
                                id="force_update"
                                name="force_update"
                                {% if force_update %}checked{% endif %} />
-                        <label class="form-check-label small" for="force_update">Force update (overwrite conflicting target feed URLs)</label>
+                        <label class="form-check-label small"
+                               for="force_update">Force update (overwrite conflicting target feed URLs)</label>
                     </div>
                     <div class="col-12">
                         <button type="submit" class="btn btn-outline-warning w-100">Preview changes</button>
@@ -157,13 +160,15 @@
     {% elif feeds_count == 0 %}
         <div>
             <p>
-                No feeds found for {{ webhook_name }}. <a href="/add" class="alert-link">Add feeds</a> to this webhook to see entries here.
+                No feeds found for {{ webhook_name }}. <a href="/add"
+                                                          class="alert-link">Add feeds</a> to this webhook to see entries here.
             </p>
         </div>
     {% else %}
         <div>
             <p>
-                No entries found for {{ webhook_name }}. <a href="/settings" class="alert-link">Update feeds</a> to fetch new entries.
+                No entries found for {{ webhook_name }}. <a href="/settings"
+                                                            class="alert-link">Update feeds</a> to fetch new entries.
             </p>
         </div>
     {% endif %}

@@ -57,12 +57,12 @@ from discord_rss_bot.extensions.youtube import YouTubeExtension
 from discord_rss_bot.webhook import DiscordWebhook
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
     from collections.abc import Iterator
 
     from reader import Entry
     from reader import Reader
-
-    from discord_rss_bot.feeds import JsonValue
+    from reader.types import JSON
 
 
 # ---------------------------------------------------------------------------
@@ -122,13 +122,13 @@ def mock_reader() -> MagicMock:
             return str(url)
         return str(feed_or_url)
 
-    def set_tag(feed_or_url: str | SimpleNamespace, key: str, value: JsonValue) -> None:
+    def set_tag(feed_or_url: str | SimpleNamespace, key: str, value: JSON) -> None:
         feed_key: str = _resolve_feed_key(feed_or_url)
         if feed_key not in reader.tags:
             reader.tags[feed_key] = {}
         reader.tags[feed_key][key] = value
 
-    def get_tag(feed_or_url: str | SimpleNamespace, key: str, default: JsonValue = None) -> JsonValue:
+    def get_tag(feed_or_url: str | SimpleNamespace, key: str, default: JSON = None) -> JSON:
         feed_key: str = _resolve_feed_key(feed_or_url)
         feed_tags = reader.tags.get(feed_key, {})
         return feed_tags.get(key, default)
@@ -205,7 +205,7 @@ def test_feed_extension_subclass_can_be_instantiated() -> None:
     class ConcreteExtension(FeedExtensionABC):
         name = "test_concrete"
 
-        def process_entry(self, entry: Entry, reader: Reader) -> dict[str, str]:  # ruff:ignore[unused-method-argument]
+        def process_entry(self, entry: Entry, reader: Reader) -> dict[str, str]:  # ruff:ignore[unused-method-parameter]
             return {"hello": "world"}
 
     instance = ConcreteExtension()
@@ -216,7 +216,7 @@ def test_feed_extension_name_defaults_to_empty_string() -> None:
     """The ``name`` class variable defaults to ``""``."""
 
     class UnnamedExtension(FeedExtensionABC):
-        def process_entry(self, entry: Entry, reader: Reader) -> dict[str, str]:  # ruff:ignore[unused-method-argument]
+        def process_entry(self, entry: Entry, reader: Reader) -> dict[str, str]:  # ruff:ignore[unused-method-parameter]
             return {}
 
     assert not UnnamedExtension.name, "Expected name to be empty"
@@ -361,7 +361,7 @@ def test_set_enabled_extensions_clears_list(mock_reader: MagicMock, mock_feed: S
 def test_get_enabled_extensions_handles_string_tag(mock_reader: MagicMock, mock_feed: SimpleNamespace) -> None:
     """If the tag is stored as a JSON string, it should still be parsed."""
 
-    def json_string_tag(feed_url: str, key: str, default: JsonValue = None) -> str:
+    def json_string_tag(feed_url: str, key: str, default: JSON = None) -> str:
         return json.dumps(["plugin_a", "plugin_b"])
 
     mock_reader.get_tag.side_effect = json_string_tag
@@ -372,7 +372,7 @@ def test_get_enabled_extensions_handles_string_tag(mock_reader: MagicMock, mock_
 def test_get_enabled_extensions_handles_empty_string_tag(mock_reader: MagicMock, mock_feed: SimpleNamespace) -> None:
     """An empty string tag should return an empty list."""
 
-    def empty_string_tag(feed_url: str, key: str, default: JsonValue = None) -> str:
+    def empty_string_tag(feed_url: str, key: str, default: JSON = None) -> str:
         return ""
 
     mock_reader.get_tag.side_effect = empty_string_tag
@@ -1201,7 +1201,7 @@ class _CommentsFeedHandler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def _serve_feed() -> Iterator[str]:
+def _serve_feed() -> Generator[str]:
     """Start a local HTTP server serving the comments feed XML.
 
     Yields:
@@ -1352,7 +1352,7 @@ class _MainFeedHandler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def _serve_main_feed() -> Iterator[str]:
+def _serve_main_feed() -> Generator[str]:
     """Start a local HTTP server serving the main feed XML with JWPlayer content.
 
     Yields:

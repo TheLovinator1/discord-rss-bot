@@ -23,7 +23,7 @@ from discord_rss_bot.settings import has_plugin
 from discord_rss_bot.settings import make_app_reader
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
 
 class _AutodiscoverHandler(BaseHTTPRequestHandler):
@@ -44,7 +44,7 @@ class _AutodiscoverHandler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def _serve_autodiscover_html() -> Iterator[str]:
+def _serve_autodiscover_html() -> Generator[str]:
     """Serve an HTML page URL while the context is active.
 
     Yields:
@@ -318,3 +318,42 @@ def test_has_plugin_handles_reader_versions_without_plugins_package(
     monkeypatch.setattr(settings_module, "find_spec", find_spec)
 
     assert has_plugin(".autodiscover") is False
+
+
+def test_disable_freshness_heuristic_clamps_reader_constant() -> None:
+    """The RSS bot should not let reader delay unchanged feeds past the configured interval."""
+    import datetime as dt  # ruff: ignore[import-outside-top-level]
+
+    import reader._update as reader_update  # ruff: ignore[import-outside-top-level]
+
+    settings_module._disable_freshness_heuristic()  # ruff: ignore[private-member-access]
+
+    assert dt.timedelta(0) == reader_update.MAX_UPDATE_AFTER_HEURISTIC
+
+
+def test_reset_stale_freshness_delays_resets_heuristic_update_after(tmp_path: Path) -> None:
+    """Feeds with heuristic-delayed update times should become due immediately."""
+    import datetime as dt  # ruff: ignore[import-outside-top-level]
+
+    from discord_rss_bot.settings import _reset_stale_freshness_delays  # ruff: ignore[import-outside-top-level]
+
+    reader: Reader = make_app_reader(tmp_path / "db.sqlite")
+    try:
+        feed_url: str = "https://example.com/feed.xml"
+        reader.set_tag((), ".reader.update", {"interval": 1})
+        reader.add_feed(feed_url)
+
+        future: str = (dt.datetime.now(dt.UTC) + dt.timedelta(hours=6)).replace(tzinfo=None).isoformat(" ")
+        reader._storage.update_feed_dict({"url": feed_url, "update_after": future})  # pyright: ignore[reportAttributeAccessIssue] # ruff: ignore[private-member-access]
+
+        before = reader.get_feed(feed_url).update_after
+        assert before is not None
+        assert before > dt.datetime.now(dt.UTC) + dt.timedelta(hours=5)
+
+        _reset_stale_freshness_delays(reader)
+
+        after = reader.get_feed(feed_url).update_after
+        assert after is not None
+        assert after <= dt.datetime.now(dt.UTC)
+    finally:
+        reader.close()

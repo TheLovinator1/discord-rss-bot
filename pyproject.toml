@@ -7,6 +7,7 @@ requires-python = ">=3.12"
 dependencies = [
     "apscheduler>=3.11.0",
     "fastapi",
+    "feedparser @ https://github.com/kurtmckee/feedparser/archive/a22c5521cbb109871f1a2318948581901bd47e26.tar.gz",
     "httpx2",
     "jinja2",
     "lxml",
@@ -16,8 +17,7 @@ dependencies = [
     "python-dotenv",
     "python-multipart",
     "reader",
-    "sentry-sdk[fastapi]",
-    "sgmllib3k",
+    "sentry-sdk",
     "tldextract",
     "uvicorn",
 ]
@@ -52,34 +52,34 @@ lint.isort.force-single-line = true
 
 
 lint.ignore = [
-    "missing-return-type-undocumented-public-function", # Checks that public functions and methods have return type annotations.
-    "unused-function-argument",                         # Checks for the presence of unused arguments in function definitions.
-    "function-call-in-default-argument",                # Allow Form() as a default value
-    "missing-copyright-notice",                         # Missing copyright notice at top of file
-    "undocumented-public-module",                       # Checks for undocumented public module definitions.
-    "undocumented-public-class",                        # Checks for undocumented public class definitions.
-    "undocumented-public-method",                       # Checks for undocumented public method definitions.
-    "undocumented-public-package",                      # Missing docstring in public package.
-    "undocumented-magic-method",                        # Missing docstring in magic method.
-    "undocumented-magic-method",                        # pydocstyle - missing docstring in magic method
-    "undocumented-public-nested-class",                 # Checks for undocumented public class definitions, for nested classes.
-    "commented-out-code",                               # Found commented-out code
-    "boolean-positional-value-in-call",                 # Checks for boolean positional arguments in function calls.
-    "line-contains-todo",                               # Line contains TODO
-    "logging-percent-format",                           # Allow % in logging
-    "blanket-type-ignore",                              # Check for type: ignore annotations that suppress all type warnings, as opposed to targeting specific type warnings.
-    "no-self-use",                                      # Checks for the presence of unused self parameter in methods definitions.
-    "unused-async",                                     # Checks for functions declared async that do not await or otherwise use features requiring the function to be declared async.
-    "missing-todo-link",                                # Checks that a TODO comment is associated with a link to a relevant issue or ticket.
-    "too-many-arguments",                               # Checks for function definitions that include too many arguments.
-    "too-many-positional-arguments",                    # Checks for function definitions that include too many positional arguments.
+    "missing-return-annotation-for-public-function", # Checks that public functions and methods have return type annotations.
+    "unused-function-parameter",                     # Checks for the presence of unused arguments in function definitions.
+    "function-call-in-parameter-default",            # Allow Form() as a default value
+    "missing-copyright-notice",                      # Missing copyright notice at top of file
+    "undocumented-public-module",                    # Checks for undocumented public module definitions.
+    "undocumented-public-class",                     # Checks for undocumented public class definitions.
+    "undocumented-public-method",                    # Checks for undocumented public method definitions.
+    "undocumented-public-package",                   # Missing docstring in public package.
+    "undocumented-magic-method",                     # Missing docstring in magic method.
+    "undocumented-magic-method",                     # pydocstyle - missing docstring in magic method
+    "undocumented-public-nested-class",              # Checks for undocumented public class definitions, for nested classes.
+    "commented-out-code",                            # Found commented-out code
+    "boolean-positional-value-in-call",              # Checks for boolean positional arguments in function calls.
+    "line-contains-todo",                            # Line contains TODO
+    "logging-percent-format",                        # Allow % in logging
+    "blanket-type-ignore",                           # Check for type: ignore annotations that suppress all type warnings, as opposed to targeting specific type warnings.
+    "unused-self",                                   # Checks for the presence of unused self parameter in methods definitions.
+    "unused-async",                                  # Checks for functions declared async that do not await or otherwise use features requiring the function to be declared async.
+    "missing-todo-link",                             # Checks that a TODO comment is associated with a link to a relevant issue or ticket.
+    "too-many-parameters",                           # Checks for function definitions that include too many arguments.
+    "too-many-positional-parameters",                # Checks for function definitions that include too many positional arguments.
 
     # Conflicting lint rules when using Ruff's formatter
     # https://docs.astral.sh/ruff/formatter/#conflicting-lint-rules
     "missing-trailing-comma",                    # Checks for the absence of trailing commas.
-    "prohibited-trailing-comma",                 # Checks for the presence of prohibited trailing commas.
+    "unnecessary-trailing-comma",                # Checks for the presence of prohibited trailing commas.
     "docstring-tab-indentation",                 # Checks for docstrings that are indented with tabs.
-    "triple-single-quotes",                      # Checks for docstrings that use '''triple single quotes''' instead of """triple double quotes""".
+    "unconventional-docstring-quotes",           # Checks for docstrings that use '''triple single quotes''' instead of """triple double quotes""".
     "indentation-with-invalid-multiple",         # Checks for indentation with a non-multiple of 4 spaces.
     "indentation-with-invalid-multiple-comment", # Checks for indentation of comments with a non-multiple of 4 spaces.
     "over-indented",                             # Checks for over-indented code.
@@ -93,7 +93,13 @@ lint.ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["assert", "undocumented-public-function", "magic-value-comparison", "import-private-name", "pytest-fixture-autouse"]
+"tests/*" = [
+    "assert",
+    "undocumented-public-function",
+    "magic-value-comparison",
+    "import-private-name",
+    "pytest-fixture-autouse",
+]
 
 [tool.pytest.ini_options]
 addopts = "-n 5 --dist loadfile -m \"not integration and not slow\""

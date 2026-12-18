@@ -42,13 +42,13 @@ from reader import ReaderError
 from discord_rss_bot.extensions.base import FeedExtension
 from discord_rss_bot.settings import data_dir
 from discord_rss_bot.webhook import DiscordWebhook
-from discord_rss_bot.webhook import JsonValue
 from discord_rss_bot.webhook import WebhookFile
 
 if TYPE_CHECKING:
     from reader import Entry
     from reader import Feed
     from reader import Reader
+    from reader.types import JSON
 
 logger: logging.Logger = logging.getLogger(__name__)
 
@@ -245,7 +245,7 @@ def _fix_steam_image_urls_in_text(text: str) -> str:
     return _STEAM_URL_IN_TEXT_RE.sub(_replace, text)
 
 
-def fix_steam_image_urls_in_payload(value: JsonValue) -> JsonValue:
+def fix_steam_image_urls_in_payload(value: JSON) -> JSON:
     """Recursively rewrite Steam image URLs throughout a webhook payload.
 
     Walks every string in a JSON-compatible payload (embeds, media gallery
@@ -512,7 +512,7 @@ class SteamExtension(FeedExtension):
         r"steamcommunity\.com",
     ]
 
-    def process_entry(self, entry: Entry, reader: Reader) -> dict[str, str]:  # ruff:ignore[unused-method-argument]
+    def process_entry(self, entry: Entry, reader: Reader) -> dict[str, str]:  # ruff:ignore[unused-method-parameter]
         """Extract Steam app metadata from the entry.
 
         Args:
@@ -565,7 +565,7 @@ class SteamExtension(FeedExtension):
         # Steam news feeds occasionally emit localized image names
         # (e.g. ".../english.png") that 404.  Rewrite them throughout the
         # payload so embeds, media galleries, and text links resolve.
-        fixed_payload = cast("dict[str, JsonValue]", fix_steam_image_urls_in_payload(webhook.json))
+        fixed_payload = cast("dict[str, JSON]", fix_steam_image_urls_in_payload(webhook.json))
         webhook.json.clear()
         webhook.json.update(fixed_payload)
 

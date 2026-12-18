@@ -13,7 +13,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from discord_rss_bot.git_backup import JsonObject
-from discord_rss_bot.git_backup import JsonValue
 from discord_rss_bot.git_backup import commit_state_change
 from discord_rss_bot.git_backup import export_state
 from discord_rss_bot.git_backup import get_backup_path
@@ -24,6 +23,8 @@ from discord_rss_bot.main import app
 if TYPE_CHECKING:
     from collections.abc import Generator
     from pathlib import Path
+
+    from reader.types import JSON
 
 
 SKIP_IF_NO_GIT: pytest.MarkDecorator = pytest.mark.skipif(
@@ -173,7 +174,7 @@ def test_export_state_creates_state_json(tmp_path: Path) -> None:
         feed_or_key: tuple | str,
         tag: str | None = None,
         default: str | None = None,
-    ) -> list[JsonValue] | str | None:
+    ) -> list[JSON] | str | None:
         if feed_or_key == () and tag is None:
             # Called for global webhooks list
             return []
@@ -210,7 +211,7 @@ def test_export_state_omits_empty_tags(tmp_path: Path) -> None:
         feed_or_key: tuple | str,
         tag: str | None = None,
         default: str | None = None,
-    ) -> list[JsonValue] | str | None:
+    ) -> list[JSON] | str | None:
         if feed_or_key == ():
             return []
 

@@ -29,6 +29,8 @@ import subprocess  # ruff:ignore[suspicious-subprocess-import]
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from reader.types import JSON
+
 if TYPE_CHECKING:
     from reader import Reader
 
@@ -36,9 +38,8 @@ logger: logging.Logger = logging.getLogger(__name__)
 GIT_EXECUTABLE: str = shutil.which("git") or "git"
 
 
-type JsonValue = bool | int | float | str | list[JsonValue] | dict[str, JsonValue] | None
-type JsonObject = dict[str, JsonValue]
-type TagValue = JsonValue
+type JsonObject = dict[str, JSON]
+type TagValue = JSON
 
 # Tags that are exported per-feed (empty values are omitted).
 _FEED_TAGS: tuple[str, ...] = (
@@ -175,9 +176,8 @@ def export_state(reader: Reader, backup_path: Path) -> None:
                 logger.exception("Failed to read tag '%s' for feed '%s' during state export", tag, feed.url)
         feeds_state.append(feed_data)
 
-    webhooks: list[JsonValue] = list(
-        reader.get_tag((), "webhooks", []),
-    )
+    raw_webhooks: JSON = reader.get_tag((), "webhooks", [])
+    webhooks: list[JSON] = raw_webhooks if isinstance(raw_webhooks, list) else []
 
     # Export global update interval if set
     global_update_interval: JsonObject | None = None

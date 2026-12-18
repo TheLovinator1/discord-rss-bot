@@ -33,8 +33,7 @@ from discord_rss_bot.extensions.base import FeedExtension
 if TYPE_CHECKING:
     from reader import Entry
     from reader import Reader
-
-    from discord_rss_bot.feeds import JsonValue
+    from reader.types import JSON
 
 logger: logging.Logger = logging.getLogger(__name__)
 
@@ -136,7 +135,7 @@ def _build_slug_cache(base_url: str) -> dict[str, dict[str, str]]:
     return fresh
 
 
-def _extract_rendered(obj: JsonValue) -> str:
+def _extract_rendered(obj: JSON) -> str:
     """Extract the ``rendered`` string from a WordPress API object.
 
     Args:

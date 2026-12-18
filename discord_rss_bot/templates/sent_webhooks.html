@@ -40,7 +40,8 @@
                                 </a>
                                 <div>
                                     {% if record.entry_link %}
-                                        <a class="text-light" href="{{ record.entry_link }}">{{ record.entry_title or record.entry_id }}</a>
+                                        <a class="text-light"
+                                           href="{{ record.entry_link }}">{{ record.entry_title or record.entry_id }}</a>
                                     {% else %}
                                         <span class="text-light">{{ record.entry_title or record.entry_id }}</span>
                                     {% endif %}

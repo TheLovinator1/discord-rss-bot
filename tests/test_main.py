@@ -31,14 +31,14 @@ if TYPE_CHECKING:
     from httpx2 import Response
     from reader import Entry
     from reader import Reader
+    from reader.types import JSON
 
-    from discord_rss_bot.feeds import JsonValue
 
 client: TestClient = TestClient(app)
 webhook_name: str = "Hello, I am a webhook!"
 webhook_url: str = "https://discord.com/api/webhooks/1234567890/abcdefghijklmnopqrstuvwxyz"
 feed_url: str = "https://lovinator.space/rss_test.xml"
-type TestTagValue = str | bool | int | list[dict[str, str]] | feeds.JsonValue | None
+type TestTagValue = str | bool | int | list[dict[str, str]] | JSON | None
 type TestKwargValue = str | int | None
 
 
@@ -818,6 +818,7 @@ def test_navbar_add_feed_visible_only_when_webhooks_exist() -> None:
     response: Response = client.get(url="/")
     assert response.status_code == 200, f"/ failed: {response.text}"
     assert '<a class="nav-link" href="/add">Add feed</a>' not in response.text
+    assert '<a class="nav-link" href="/sent_webhooks">Sent webhooks</a>' not in response.text
 
     response = client.post(
         url="/add_webhook",
@@ -828,6 +829,7 @@ def test_navbar_add_feed_visible_only_when_webhooks_exist() -> None:
     response = client.get(url="/")
     assert response.status_code == 200, f"/ failed: {response.text}"
     assert '<a class="nav-link" href="/add">Add feed</a>' in response.text
+    assert '<a class="nav-link" href="/sent_webhooks">Sent webhooks</a>' in response.text
 
     cleanup_response: Response = client.post(url="/delete_webhook", data={"webhook_url": webhook_url})
     assert cleanup_response.status_code == 200, f"Failed to clean up webhook: {cleanup_response.text}"
@@ -921,7 +923,7 @@ def test_set_feed_save_sent_webhooks_route_updates_stored_tag() -> None:
             assert feed_url == self.feed.url
             return self.feed
 
-        def set_tag(self, resource: str, key: str, value: bool) -> None:  # ruff:ignore[boolean-type-hint-positional-argument]
+        def set_tag(self, resource: str, key: str, value: bool) -> None:  # ruff:ignore[boolean-annotated-positional-parameter]
             self.tags[resource, key] = value
 
     stub_reader = StubReader()
@@ -1028,8 +1030,8 @@ def test_sent_webhooks_view_shows_saved_records() -> None:
             self,
             resource: str | tuple[()],
             key: str,
-            default: feeds.JsonValue = None,
-        ) -> feeds.JsonValue:
+            default: JSON = None,
+        ) -> JSON:
             if resource == () and key == "sent_webhooks":
                 return [
                     {
@@ -2456,7 +2458,7 @@ def test_bulk_change_feed_urls_updates_matching_feeds() -> None:
         def get_entries(self, **_kwargs: TestKwargValue) -> list[Entry]:
             return []
 
-        def set_entry_read(self, _entry: Entry, _value: bool) -> None:  # ruff:ignore[boolean-type-hint-positional-argument]
+        def set_entry_read(self, _entry: Entry, _value: bool) -> None:  # ruff:ignore[boolean-annotated-positional-parameter]
             return
 
     stub_reader = StubReader()
@@ -2584,7 +2586,7 @@ def test_bulk_change_feed_urls_force_update_overwrites_conflict() -> None:  # ru
         def get_entries(self, **_kwargs: TestKwargValue) -> list[Entry]:
             return []
 
-        def set_entry_read(self, _entry: Entry, _value: bool) -> None:  # ruff:ignore[boolean-type-hint-positional-argument]
+        def set_entry_read(self, _entry: Entry, _value: bool) -> None:  # ruff:ignore[boolean-annotated-positional-parameter]
             return
 
     stub_reader = StubReader()
@@ -2658,7 +2660,7 @@ def test_bulk_change_feed_urls_force_update_ignores_resolution_error() -> None:
         def get_entries(self, **_kwargs: TestKwargValue) -> list[Entry]:
             return []
 
-        def set_entry_read(self, _entry: Entry, _value: bool) -> None:  # ruff:ignore[boolean-type-hint-positional-argument]
+        def set_entry_read(self, _entry: Entry, _value: bool) -> None:  # ruff:ignore[boolean-annotated-positional-parameter]
             return
 
     stub_reader = StubReader()
@@ -3531,7 +3533,7 @@ def test_post_set_custom_clears_username_and_avatar() -> None:
 class _StubFeedForMass:
     """Minimal feed stub for mass operations tests."""
 
-    def __init__(self, url: str, title: str | None = None, updates_enabled: bool = True) -> None:  # ruff:ignore[boolean-default-value-positional-argument, boolean-type-hint-positional-argument]
+    def __init__(self, url: str, title: str | None = None, updates_enabled: bool = True) -> None:  # ruff:ignore[boolean-positional-parameter-default, boolean-annotated-positional-parameter]
         self.url: str = url
         self.title: str | None = title
         self.updates_enabled: bool = updates_enabled
@@ -3556,6 +3558,7 @@ class _StubReaderForMass:
         self.set_tag_calls: list[tuple[str, str, object]] = []
         self.disabled_feeds: set[str] = set()
         self.enabled_feeds: set[str] = set()
+        self.updated_feeds: list[str] = []
 
     def get_feeds(self) -> list[_StubFeedForMass]:
         """Return the list of feeds."""
@@ -3577,7 +3580,7 @@ class _StubReaderForMass:
             return self._webhook_url
         return default
 
-    def set_tag(self, resource: str, key: str, value: JsonValue) -> None:
+    def set_tag(self, resource: str, key: str, value: JSON) -> None:
         """Record tag set calls."""
         self.set_tag_calls.append((resource, key, value))
 
@@ -3622,6 +3625,10 @@ class _StubReaderForMass:
     def add_feed(self, url: str) -> None:
         """Add a feed to the stub."""
         self._feeds.append(_StubFeedForMass(url=url))
+
+    def update_feed(self, url: str) -> None:
+        """Record feed updates triggered by interval changes."""
+        self.updated_feeds.append(url)
 
 
 MASS_FEED_1_URL: str = "https://example.com/feed1.xml"
@@ -3942,6 +3949,7 @@ class TestMassModify:
             update_calls = [c for c in mass_stub_reader.set_tag_calls if c[1] == ".reader.update"]
             assert len(update_calls) == 1
             assert update_calls[0][2] == {"interval": 30}
+            assert mass_stub_reader.updated_feeds == [MASS_FEED_1_URL]
         finally:
             app.dependency_overrides = {}
 
@@ -3972,6 +3980,26 @@ class TestMassModify:
             )
             assert response.status_code == 200
             assert "Modified 0 feed(s)" in response.text
+        finally:
+            app.dependency_overrides = {}
+
+
+class TestGlobalUpdateInterval:
+    """Tests for POST /set_global_update_interval."""
+
+    def test_global_update_interval_refreshes_existing_feeds(self, mass_stub_reader: _StubReaderForMass) -> None:
+        """Changing the global interval should force-update feeds so update_after is recalculated."""
+        app.dependency_overrides[get_reader_dependency] = lambda: mass_stub_reader
+        try:
+            with patch("discord_rss_bot.main.commit_state_change"):
+                response: Response = client.post(
+                    "/set_global_update_interval",
+                    data={"interval_minutes": "1"},
+                    follow_redirects=False,
+                )
+            assert response.status_code == 303
+            assert mass_stub_reader.set_tag_calls == [((), ".reader.update", {"interval": 1})]
+            assert mass_stub_reader.updated_feeds == [MASS_FEED_1_URL, MASS_FEED_2_URL]
         finally:
             app.dependency_overrides = {}
 
@@ -4046,7 +4074,28 @@ class TestMassNav:
     """Tests for the mass operations navigation link."""
 
     def test_mass_link_in_navbar(self) -> None:
-        """The navbar should contain a link to the mass operations page."""
-        response: Response = client.get("/")
-        assert response.status_code == 200
-        assert "/mass" in response.text, f"Expected /mass link in navbar: {response.text}"
+        """The navbar should contain a link to the mass operations page when usable."""
+        reader: Reader = get_reader_dependency()
+        reader.set_tag((), "webhooks", [{"name": "Mass nav hook", "url": webhook_url}])
+        try:
+            response: Response = client.get("/")
+            assert response.status_code == 200
+            assert "/mass" in response.text, f"Expected /mass link in navbar: {response.text}"
+        finally:
+            reader.set_tag((), "webhooks", [])
+
+    def test_mass_link_hidden_without_feeds_or_webhooks(self) -> None:
+        """Mass operations should be hidden when there are no feeds or webhooks."""
+        reader: Reader = get_reader_dependency()
+        reader.set_tag((), "webhooks", [])
+        old_has_feeds = main_module.templates.env.globals["has_feeds"]
+        old_has_webhooks = main_module.templates.env.globals["has_webhooks"]
+        main_module.templates.env.globals["has_feeds"] = lambda: False
+        main_module.templates.env.globals["has_webhooks"] = lambda: False
+        try:
+            response: Response = client.get("/")
+            assert response.status_code == 200
+            assert 'href="/mass"' not in response.text
+        finally:
+            main_module.templates.env.globals["has_feeds"] = old_has_feeds
+            main_module.templates.env.globals["has_webhooks"] = old_has_webhooks

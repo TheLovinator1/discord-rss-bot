@@ -74,7 +74,8 @@
                         </div>
                         {% if is_hoyolab_feed %}
                             <div class="col-12">
-                                <label for="whitelist_channel_id" class="form-label">Allow if Hoyolab channel ID is</label>
+                                <label for="whitelist_channel_id"
+                                       class="form-label">Allow if Hoyolab channel ID is</label>
                                 <div class="p-3 border border-dark rounded-0 form-text mb-2">
                                     <p class="mb-0">Comma separated numeric channel IDs.</p>
                                 </div>
@@ -84,7 +85,8 @@
                                        id="whitelist_channel_id"
                                        value="{{ whitelist_channel_id }}" />
                                 {% if known_channels %}
-                                    <label for="whitelist_channel_id_picker" class="form-label mt-2">Known channels for this feed</label>
+                                    <label for="whitelist_channel_id_picker"
+                                           class="form-label mt-2">Known channels for this feed</label>
                                     <select multiple
                                             class="form-select bg-dark border-dark text-muted"
                                             id="whitelist_channel_id_picker"
@@ -119,14 +121,16 @@
                                       rows="3">{{ regex_whitelist_title }}</textarea>
                         </div>
                         <div class="col-12">
-                            <label for="regex_whitelist_summary" class="form-label">Allow if summary matches regex</label>
+                            <label for="regex_whitelist_summary"
+                                   class="form-label">Allow if summary matches regex</label>
                             <textarea name="regex_whitelist_summary"
                                       class="form-control bg-dark border-dark text-muted"
                                       id="regex_whitelist_summary"
                                       rows="3">{{ regex_whitelist_summary }}</textarea>
                         </div>
                         <div class="col-12">
-                            <label for="regex_whitelist_content" class="form-label">Allow if content matches regex</label>
+                            <label for="regex_whitelist_content"
+                                   class="form-label">Allow if content matches regex</label>
                             <textarea name="regex_whitelist_content"
                                       class="form-control bg-dark border-dark text-muted"
                                       id="regex_whitelist_content"

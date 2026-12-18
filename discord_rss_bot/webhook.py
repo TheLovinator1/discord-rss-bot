@@ -4,8 +4,9 @@ from dataclasses import dataclass
 from typing import Any
 from typing import cast
 
-type JsonValue = bool | int | float | str | list[JsonValue] | dict[str, JsonValue] | None
-type JsonObject = dict[str, JsonValue]
+from reader.types import JSON
+
+type JsonObject = dict[str, JSON]
 
 
 @dataclass(frozen=True)
@@ -95,7 +96,7 @@ class DiscordWebhook:
         tts: bool | None = None,
         allowed_mentions: JsonObject | None = None,
         flags: int | None = None,
-        components: list[JsonValue] | None = None,
+        components: list[JSON] | None = None,
         thread_id: str | None = None,
         timeout: float | None = None,
         rate_limit_retry: bool = False,
@@ -164,12 +165,12 @@ class DiscordWebhook:
             self._payload.pop("avatar_url", None)
 
     @property
-    def components(self) -> list[JsonValue]:
+    def components(self) -> list[JSON]:
         value = self._payload.get("components")
-        return cast("list[JsonValue]", value) if isinstance(value, list) else []
+        return cast("list[JSON]", value) if isinstance(value, list) else []
 
     @components.setter
-    def components(self, value: list[JsonValue]) -> None:
+    def components(self, value: list[JSON]) -> None:
         self._payload["components"] = value
 
     @property

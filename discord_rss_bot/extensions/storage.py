@@ -14,7 +14,7 @@ from typing import cast
 
 if TYPE_CHECKING:
     from reader import Reader
-    from reader.types import JSONType
+    from reader.types import JSON
 
 logger: logging.Logger = logging.getLogger(__name__)
 
@@ -65,4 +65,4 @@ def set_enabled_extensions_for_feed(
         feed_url: The feed URL.
         extension_names: Extension names to enable (empty = disable all).
     """
-    reader.set_tag(feed_url, EXTENSIONS_TAG, cast("JSONType", extension_names))
+    reader.set_tag(feed_url, EXTENSIONS_TAG, cast("JSON", extension_names))

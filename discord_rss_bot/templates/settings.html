@@ -23,7 +23,8 @@
                         <!-- Update Interval -->
                         <div class="col-md-6">
                             <form action="/set_global_update_interval" method="post">
-                                <label for="interval_minutes" class="form-label text-muted small mb-1">Update interval (minutes)</label>
+                                <label for="interval_minutes"
+                                       class="form-label text-muted small mb-1">Update interval (minutes)</label>
                                 <div class="input-group input-group-sm">
                                     <input id="interval_minutes"
                                            type="number"
@@ -43,7 +44,8 @@
                         <!-- Delivery Mode -->
                         <div class="col-md-6">
                             <form action="/set_global_delivery_mode" method="post">
-                                <label for="delivery_mode" class="form-label text-muted small mb-1">Delivery mode</label>
+                                <label for="delivery_mode"
+                                       class="form-label text-muted small mb-1">Delivery mode</label>
                                 <div class="input-group input-group-sm">
                                     <select id="delivery_mode"
                                             class="form-select bg-dark text-light border-secondary"
@@ -66,7 +68,8 @@
                         <!-- Screenshot Layout -->
                         <div class="col-md-6">
                             <form action="/set_global_screenshot_layout" method="post">
-                                <label for="screenshot_layout" class="form-label text-muted small mb-1">Screenshot layout</label>
+                                <label for="screenshot_layout"
+                                       class="form-label text-muted small mb-1">Screenshot layout</label>
                                 <div class="input-group input-group-sm">
                                     <select id="screenshot_layout"
                                             class="form-select bg-dark text-light border-secondary"
@@ -245,10 +248,15 @@
                                             </td>
                                             <td>
                                                 {% if item.interval %}
-                                                    <form action="/reset_update_interval" method="post" class="d-inline">
-                                                        <input type="hidden" name="feed_url" value="{{ item.feed.url }}" />
+                                                    <form action="/reset_update_interval"
+                                                          method="post"
+                                                          class="d-inline">
+                                                        <input type="hidden"
+                                                               name="feed_url"
+                                                               value="{{ item.feed.url }}" />
                                                         <input type="hidden" name="redirect_to" value="/settings" />
-                                                        <button class="btn btn-outline-secondary btn-sm" type="submit">Reset</button>
+                                                        <button class="btn btn-outline-secondary btn-sm"
+                                                                type="submit">Reset</button>
                                                     </form>
                                                 {% endif %}
                                             </td>

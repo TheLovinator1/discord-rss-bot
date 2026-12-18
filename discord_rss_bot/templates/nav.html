@@ -11,24 +11,28 @@
                 <li class="nav-item">
                     <a class="nav-link" href="/">Feeds</a>
                 </li>
-                <li class="nav-item nav-link d-none d-md-block">|</li>
                 {% if has_webhooks() %}
+                    <li class="nav-item nav-link d-none d-md-block">|</li>
                     <li class="nav-item">
                         <a class="nav-link" href="/add">Add feed</a>
                     </li>
-                    <li class="nav-item nav-link d-none d-md-block">|</li>
                 {% endif %}
-                <li class="nav-item">
-                    <a class="nav-link" href="/mass">Mass ops</a>
-                </li>
+                {% if has_webhooks() or has_feeds() %}
+                    <li class="nav-item nav-link d-none d-md-block">|</li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/mass">Mass ops</a>
+                    </li>
+                {% endif %}
                 <li class="nav-item nav-link d-none d-md-block">|</li>
                 <li class="nav-item">
                     <a class="nav-link" href="/webhooks">Webhooks</a>
                 </li>
-                <li class="nav-item nav-link d-none d-md-block">|</li>
-                <li class="nav-item">
-                    <a class="nav-link" href="/sent_webhooks">Sent webhooks</a>
-                </li>
+                {% if has_webhooks() %}
+                    <li class="nav-item nav-link d-none d-md-block">|</li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/sent_webhooks">Sent webhooks</a>
+                    </li>
+                {% endif %}
                 <li class="nav-item nav-link d-none d-md-block">|</li>
                 <li class="nav-item">
                     <a class="nav-link" href="/settings">Settings</a>

@@ -72,7 +72,8 @@
                                     <ul class="list-group list-unstyled mb-0">
                                         {% for feed in domain_feeds %}
                                             <li>
-                                                <a class="text-muted" href="/feed?feed_url={{ feed.url|encode_url }}">{{ feed | feed_display_name(reader) }}</a>
+                                                <a class="text-muted"
+                                                   href="/feed?feed_url={{ feed.url|encode_url }}">{{ feed | feed_display_name(reader) }}</a>
                                                 {% if not feed.updates_enabled %}<span class="text-warning">Disabled</span>{% endif %}
                                                 {% if feed.last_exception %}<span class="text-danger">({{ feed.last_exception.value_str }})</span>{% endif %}
                                             </li>
@@ -87,20 +88,18 @@
                 </div>
             {% endfor %}
         {% else %}
-            <p>
-                Hello there!
-                <br />
-                <br />
-                You need to add a webhook <a class="text-muted" href="/add_webhook">here</a> to get started. After that, you can
-                add feeds <a class="text-muted" href="/add">here</a>. You can find both of these links in the navigation bar
+            <p class="mb-2">Hello there!</p>
+            <p class="mb-2">
+                You need to add a webhook <a class="text-muted"
+                                             href="/add_webhook">here</a> to get started. After that, you can
+                add feeds <a class="text-muted"
+                             href="/add">here</a>. You can find both of these links in the navigation bar
                 above.
-                <br />
-                <br />
-                If you have any questions or suggestions, feel free to contact me on <a class="text-muted" href="mailto:tlovinator@gmail.com">tlovinator@gmail.com</a> or TheLovinator#9276 on Discord.
-                <br />
-                <br />
-                Thanks!
             </p>
+            <p class="mb-2">
+                If you have any questions or suggestions, feel free to contact me on <a class="text-muted" href="mailto:tlovinator@gmail.com">tlovinator@gmail.com</a> or TheLovinator#9276 on Discord.
+            </p>
+            <p class="mb-2">Thanks!</p>
         {% endif %}
         <!-- Show feeds without webhooks -->
         {% if broken_feeds %}
@@ -124,7 +123,8 @@
                     {% for feed in feeds_without_attached_webhook %}
                         <li class="list-group-item bg-dark border-dark text-danger">
                             <div class="d-flex flex-wrap align-items-center gap-2">
-                                <a class="text-muted" href="/feed?feed_url={{ feed.url|encode_url }}">{{ feed | feed_display_name(reader) }}</a>
+                                <a class="text-muted"
+                                   href="/feed?feed_url={{ feed.url|encode_url }}">{{ feed | feed_display_name(reader) }}</a>
                                 {% if webhooks %}
                                     <form action="/attach_feed_webhook"
                                           method="post"

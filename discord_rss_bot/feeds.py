@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
-import datetime
+import datetime as dt
 import functools
 import hashlib
 import html
@@ -13,6 +13,7 @@ import pprint
 import re
 import time
 from collections.abc import Callable
+from collections.abc import MutableSequence
 from contextlib import suppress
 from typing import TYPE_CHECKING
 from typing import Any
@@ -43,6 +44,7 @@ from reader import FeedNotFoundError
 from reader import Reader
 from reader import ReaderError
 from reader import StorageError
+from reader.types import JSON
 from reader.types import EntryUpdateStatus
 from reader.types import UpdatedFeed
 from requests import RequestException
@@ -59,6 +61,7 @@ from discord_rss_bot.extensions import auto_enable_extensions_for_feed
 from discord_rss_bot.extensions import run_modify_webhook
 from discord_rss_bot.extensions.steam import get_cached_feed_display_title
 from discord_rss_bot.extensions.steam import get_feed_display_title
+from discord_rss_bot.filter.evaluator import EntryFilterDecision
 from discord_rss_bot.filter.evaluator import get_entry_filter_decision_from_reader
 from discord_rss_bot.is_url_valid import is_url_valid
 from discord_rss_bot.settings import default_custom_embed
@@ -72,16 +75,14 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from reader._types import EntryData
-    from reader.types import JSONType
 
 logger: logging.Logger = logging.getLogger(__name__)
 
 type DeliveryMode = Literal["embed", "text", "screenshot"]
 type ScreenshotLayout = Literal["desktop", "mobile"]
 type ScreenshotFileType = Literal["png", "jpeg"]
-type JsonValue = bool | int | float | str | list[JsonValue] | dict[str, JsonValue] | None
-type JsonObject = dict[str, JsonValue]
-type SentWebhookRecord = dict[str, JsonValue]
+type JsonObject = dict[str, JSON]
+type SentWebhookRecord = dict[str, JSON]
 type UpdateCallback = Callable[[], UpdatedFeed | None]
 
 
@@ -93,7 +94,7 @@ class FeedUpdateError(HTTPException):
         *,
         status_code: int,
         detail: str,
-        autodiscover_links: JsonValue = None,
+        autodiscover_links: JSON = None,
     ) -> None:
         """Initialize an initial-update error and preserve advertised feed links."""
         super().__init__(status_code=status_code, detail=detail)
@@ -118,11 +119,11 @@ class JsonResponseLike(Protocol):
         """Raw response body."""
         ...
 
-    def json(self) -> JsonValue:
+    def json(self) -> JSON:
         """Decode response body as JSON.
 
         Returns:
-            JsonValue: Decoded JSON response body.
+            JSON: Decoded JSON response body.
         """
         ...
 
@@ -213,7 +214,7 @@ def extract_domain(url: str) -> str:  # ruff:ignore[too-many-return-statements]
             return domain_mapping[domain]
 
         # Use tldextract to get the domain (SLD)
-        ext = tldextract.extract(url)
+        ext: tldextract.ExtractResult = tldextract.extract(url)
         if ext.domain:
             return ext.domain.capitalize()
         return domain.capitalize()
@@ -330,7 +331,7 @@ def get_screenshot_layout(reader: Reader, feed: Feed) -> ScreenshotLayout:
     return "desktop"
 
 
-def coerce_webhook_text_length_limit(value: JsonValue) -> int:
+def coerce_webhook_text_length_limit(value: JSON) -> int:
     """Return the supported webhook text length limit for a stored tag value."""
     if isinstance(value, bool):
         return 4000
@@ -353,7 +354,7 @@ def get_feed_webhook_text_length_limit(reader: Reader, feed: Feed | str) -> int:
     """
     feed_url: str = str(getattr(feed, "url", feed))
     try:
-        value = reader.get_tag(feed, "webhook_text_length_limit", 4000)
+        value: JSON = reader.get_tag(feed, "webhook_text_length_limit", 4000)
 
     except ReaderError:
         logger.exception("Error getting %s tag for feed: %s", "webhook_text_length_limit", feed_url)
@@ -362,7 +363,7 @@ def get_feed_webhook_text_length_limit(reader: Reader, feed: Feed | str) -> int:
     return coerce_webhook_text_length_limit(value)
 
 
-def coerce_media_gallery_image_limit(value: JsonValue) -> int:  # ruff:ignore[too-many-return-statements]
+def coerce_media_gallery_image_limit(value: JSON) -> int:  # ruff:ignore[too-many-return-statements]
     """Return the supported media gallery image limit for a stored tag value."""
     if isinstance(value, bool):
         return 1
@@ -389,7 +390,7 @@ def get_feed_media_gallery_image_limit(reader: Reader, feed: Feed | str) -> int:
     """
     feed_url: str = str(getattr(feed, "url", feed))
     try:
-        value = cast("JsonValue", reader.get_tag(feed, "media_gallery_image_limit", 1))
+        value: JSON = cast("JSON", reader.get_tag(feed, "media_gallery_image_limit", 1))
     except ReaderError:
         logger.exception("Error getting %s tag for feed: %s", "media_gallery_image_limit", feed_url)
         return 1
@@ -404,7 +405,7 @@ def feed_saves_sent_webhooks(reader: Reader, feed: Feed | str) -> bool:
     """
     feed_url: str = feed.url if isinstance(feed, Feed) else str(feed)
     try:
-        value = cast("JsonValue", reader.get_tag(feed, "save_sent_webhooks", True))
+        value: JSON = cast("JSON", reader.get_tag(feed, "save_sent_webhooks", True))
     except ReaderError:
         logger.exception("Error getting %s tag for feed: %s", "save_sent_webhooks", feed_url)
         return True
@@ -424,7 +425,7 @@ def get_sent_webhook_records(reader: Reader) -> list[SentWebhookRecord]:
     Returns:
         list[SentWebhookRecord]: Saved sent webhook records.
     """
-    raw_records = cast("JsonValue", reader.get_tag((), "sent_webhooks", []))
+    raw_records: JSON = cast("JSON", reader.get_tag((), "sent_webhooks", []))
     if not isinstance(raw_records, list):
         return []
 
@@ -449,12 +450,15 @@ def get_webhook_request_payload(webhook: DiscordWebhook) -> JsonObject:
     Returns:
         JsonObject: Discord request payload.
     """
-    raw_payload = cast("JsonValue", webhook.json)
+    raw_payload: JSON = cast("JSON", webhook.json)
     if not isinstance(raw_payload, dict):
         return {}
 
     payload: JsonObject = {}
-    webhook_payload = cast("JsonObject", raw_payload)
+    webhook_payload: dict[str, bool | int | float | str | list[JSON] | dict[str, JSON] | None] = cast(
+        "JsonObject",
+        raw_payload,
+    )
     for key in MESSAGE_PAYLOAD_KEYS:
         if key in webhook_payload:
             payload[key] = webhook_payload[key]
@@ -488,17 +492,17 @@ def hash_webhook_payload(payload: JsonObject) -> str:
     return hashlib.sha256(normalized_payload.encode()).hexdigest()
 
 
-def json_object_or_empty(value: JsonValue) -> JsonObject:
+def json_object_or_empty(value: JSON) -> JsonObject:
     """Return a JSON object value or an empty object."""
     return cast("JsonObject", value) if isinstance(value, dict) else {}
 
 
-def json_list_or_empty(value: JsonValue) -> list[JsonValue]:
+def json_list_or_empty(value: JSON) -> list[JSON]:
     """Return a JSON list value or an empty list."""
-    return cast("list[JsonValue]", value) if isinstance(value, list) else []
+    return cast("list[JSON]", value) if isinstance(value, list) else []
 
 
-def has_media_url(value: JsonValue) -> bool:
+def has_media_url(value: JSON) -> bool:
     """Return whether an embed media field has a usable URL."""
     return isinstance(value, dict) and isinstance(value.get("url"), str) and bool(value["url"])
 
@@ -509,13 +513,13 @@ def preserve_previous_embed_media(payload: JsonObject, previous_payload: JsonObj
     Returns:
         JsonObject: Payload with previous embed media restored when the update lacks replacement media.
     """
-    embeds: list[JsonValue] = json_list_or_empty(payload.get("embeds"))
-    previous_embeds: list[JsonValue] = json_list_or_empty(previous_payload.get("embeds"))
+    embeds: list[JSON] = json_list_or_empty(payload.get("embeds"))
+    previous_embeds: list[JSON] = json_list_or_empty(previous_payload.get("embeds"))
     if not embeds or not previous_embeds:
         return payload
 
     merged_payload: JsonObject = cast("JsonObject", json.loads(json.dumps(payload, default=str)))
-    merged_embeds: list[JsonValue] = json_list_or_empty(merged_payload.get("embeds"))
+    merged_embeds: list[JSON] = json_list_or_empty(merged_payload.get("embeds"))
 
     for index, embed_value in enumerate(merged_embeds):
         if index >= len(previous_embeds) or not isinstance(embed_value, dict):
@@ -524,7 +528,7 @@ def preserve_previous_embed_media(payload: JsonObject, previous_payload: JsonObj
         previous_embed: JsonObject = json_object_or_empty(previous_embeds[index])
         embed: JsonObject = cast("JsonObject", embed_value)
         for media_key in ("image", "thumbnail"):
-            previous_media: JsonValue = previous_embed.get(media_key)
+            previous_media: JSON = previous_embed.get(media_key)
             if has_media_url(previous_media) and not has_media_url(embed.get(media_key)):
                 embed[media_key] = previous_media
 
@@ -540,11 +544,11 @@ def get_webhook_message_edit_payload(payload: JsonObject, record: SentWebhookRec
     previous_payload: JsonObject = json_object_or_empty(record.get("payload"))
     edit_payload: JsonObject = preserve_previous_embed_media(payload, previous_payload)
 
-    previous_embeds: list[JsonValue] = json_list_or_empty(previous_payload.get("embeds"))
+    previous_embeds: list[JSON] = json_list_or_empty(previous_payload.get("embeds"))
     if edit_payload.get("embeds") == [] and not previous_embeds:
         edit_payload.pop("embeds", None)
 
-    previous_attachments: list[JsonValue] = json_list_or_empty(previous_payload.get("attachments"))
+    previous_attachments: list[JSON] = json_list_or_empty(previous_payload.get("attachments"))
     if edit_payload.get("attachments") == [] and not previous_attachments:
         edit_payload.pop("attachments", None)
 
@@ -562,7 +566,7 @@ def get_webhook_message_edit_payload(payload: JsonObject, record: SentWebhookRec
     return edit_payload
 
 
-def json_value_to_int(value: JsonValue, default: int = 0) -> int:
+def json_value_to_int(value: JSON, default: int = 0) -> int:
     """Convert a simple JSON scalar to int.
 
     Returns:
@@ -585,7 +589,7 @@ def get_response_json(response: JsonResponseLike) -> JsonObject:
         JsonObject: Decoded JSON object, or an empty dict.
     """
     try:
-        response_json = response.json()
+        response_json: JSON = response.json()
     except (AttributeError, TypeError, ValueError):
         response_text: str = response.text
         if not response_text:
@@ -608,11 +612,11 @@ def get_discord_message_id_from_response(response_json: JsonObject, webhook: Dis
     Returns:
         str: Discord message id, or an empty string.
     """
-    message_id: JsonValue = response_json.get("id")
+    message_id: JSON = response_json.get("id")
     if isinstance(message_id, str) and message_id:
         return message_id
 
-    raw_webhook_id = getattr(webhook, "id", None)
+    raw_webhook_id: Any | None = getattr(webhook, "id", None)
     webhook_id: str | None = raw_webhook_id if isinstance(raw_webhook_id, str) else None
     return webhook_id if isinstance(webhook_id, str) else ""
 
@@ -626,7 +630,7 @@ def get_discord_message_id(response: JsonResponseLike, webhook: DiscordWebhook) 
     return get_discord_message_id_from_response(get_response_json(response), webhook)
 
 
-def get_entry_timestamp(value: datetime.datetime | None) -> str:
+def get_entry_timestamp(value: dt.datetime | None) -> str:
     """Return an ISO timestamp when an entry datetime-like value is present.
 
     Returns:
@@ -655,7 +659,7 @@ def upsert_sent_webhook_record(
         logger.debug("Discord response did not include a message id for entry %s; not storing webhook.", entry.id)
         return
 
-    now: str = datetime.datetime.now(tz=datetime.UTC).isoformat()
+    now: str = dt.datetime.now(tz=dt.UTC).isoformat()
     payload_hash: str = hash_webhook_payload(payload)
     delivery_mode: DeliveryMode = get_entry_delivery_mode(reader, entry)
     record: SentWebhookRecord = {
@@ -703,8 +707,8 @@ def split_webhook_url_for_message_endpoint(webhook_url: str) -> tuple[str, str |
     Returns:
         tuple[str, str | None]: Clean webhook URL and optional thread id.
     """
-    parsed_url = urlparse(webhook_url)
-    query = parse_qs(parsed_url.query)
+    parsed_url: ParseResult = urlparse(webhook_url)
+    query: dict[str, list[str]] = parse_qs(parsed_url.query)
     thread_id_values: list[str] = query.get("thread_id", [])
     thread_id: str | None = thread_id_values[0].strip() if thread_id_values else None
     if not thread_id:
@@ -716,7 +720,7 @@ def split_webhook_url_for_message_endpoint(webhook_url: str) -> tuple[str, str |
 
 def payload_has_components(payload: JsonObject) -> bool:
     """Return whether a Discord payload includes message components."""
-    components: JsonValue = payload.get("components")
+    components: JSON = payload.get("components")
     return isinstance(components, list) and bool(components)
 
 
@@ -729,7 +733,7 @@ def get_webhook_query_params(
 ) -> tuple[str, dict[str, str]]:
     """Return a clean webhook URL and query params for a Discord webhook request."""
     clean_webhook_url, thread_id = split_webhook_url_for_message_endpoint(webhook_url)
-    webhook_thread_id = getattr(webhook, "thread_id", None) if webhook is not None else None
+    webhook_thread_id: Any | None = getattr(webhook, "thread_id", None) if webhook is not None else None
     if isinstance(webhook_thread_id, str) and webhook_thread_id.strip():
         thread_id = webhook_thread_id.strip()
 
@@ -746,7 +750,7 @@ def get_webhook_query_params(
 
 def get_webhook_files(webhook: DiscordWebhook) -> list[WebhookFile]:  # ruff:ignore[complex-structure]
     """Return files attached to a webhook object in a normalized shape."""
-    raw_files = getattr(webhook, "files", None)
+    raw_files: Any | None = getattr(webhook, "files", None)
     files: list[WebhookFile] = []
 
     if isinstance(raw_files, dict):
@@ -772,7 +776,7 @@ def get_webhook_files(webhook: DiscordWebhook) -> list[WebhookFile]:  # ruff:ign
             continue
 
         if isinstance(second, tuple) and len(second) >= 2:  # ruff:ignore[magic-value-comparison]
-            nested_file = cast("tuple[object, ...]", second)
+            nested_file: tuple[object, ...] = cast("tuple[object, ...]", second)
             nested_filename, nested_content = nested_file[0], nested_file[1]
             if isinstance(nested_filename, str) and isinstance(nested_content, bytes):
                 files.append(WebhookFile(filename=nested_filename, content=nested_content))
@@ -784,10 +788,15 @@ def get_webhook_files(webhook: DiscordWebhook) -> list[WebhookFile]:  # ruff:ign
     return files
 
 
+def _sleep(seconds: float) -> None:
+    """Sleep using the standard library clock."""
+    time.sleep(seconds)
+
+
 def get_retry_after_seconds(response: Response) -> float | None:
     """Return Discord's retry delay for a rate-limited response when available."""
     response_json: JsonObject = get_response_json(response)
-    retry_after: JsonValue = response_json.get("retry_after")
+    retry_after: JSON = response_json.get("retry_after")
     if isinstance(retry_after, int | float | str):
         with suppress(TypeError, ValueError):
             return float(retry_after)
@@ -832,7 +841,7 @@ def request_discord_webhook(
     if retry_after is None:
         return response
 
-    time.sleep(max(0.0, retry_after))
+    _sleep(max(0.0, retry_after))
     return httpx2.request(method, url, **request_kwargs)
 
 
@@ -918,12 +927,12 @@ def create_webhook_for_entry(
     delivery_mode: DeliveryMode = get_entry_delivery_mode(reader, entry)
 
     if delivery_mode == "embed":
-        webhook = create_embed_webhook(webhook_url, entry, reader=reader)
+        webhook: DiscordWebhook = create_embed_webhook(webhook_url, entry, reader=reader)
         return apply_feed_webhook_identity(webhook, entry, reader), delivery_mode
     if delivery_mode == "screenshot":
-        webhook = create_screenshot_webhook(webhook_url, entry, reader=reader)
+        webhook: DiscordWebhook = create_screenshot_webhook(webhook_url, entry, reader=reader)
         return apply_feed_webhook_identity(webhook, entry, reader), delivery_mode
-    webhook = create_text_webhook(
+    webhook: DiscordWebhook = create_text_webhook(
         webhook_url,
         entry,
         reader=reader,
@@ -939,7 +948,7 @@ def collect_modified_entries_during_update(reader: Reader, update_callback: Upda
         list[tuple[str, str]]: Modified entry `(feed_url, entry_id)` pairs.
     """
     modified_entries: list[tuple[str, str]] = []
-    hooks = reader.after_entry_update_hooks
+    hooks: MutableSequence[Callable[[Reader, EntryData, EntryUpdateStatus], None]] = reader.after_entry_update_hooks
 
     def collect_modified_entry(_reader: Reader, entry: EntryData, status: EntryUpdateStatus) -> None:
         status_value: str = getattr(status, "value", str(status))
@@ -992,8 +1001,8 @@ def update_sent_webhook_record_for_entry(
     Returns:
         tuple[SentWebhookRecord, bool, bool]: Updated record, whether it changed, and whether Discord was edited.
     """
-    webhook_url_value: JsonValue = record.get("webhook_url")
-    message_id_value: JsonValue = record.get("message_id")
+    webhook_url_value: JSON = record.get("webhook_url")
+    message_id_value: JSON = record.get("message_id")
     if (
         not isinstance(webhook_url_value, str)
         or not isinstance(message_id_value, str)
@@ -1029,7 +1038,7 @@ def update_sent_webhook_record_for_entry(
             False,
         )
 
-    now: str = datetime.datetime.now(tz=datetime.UTC).isoformat()
+    now: str = dt.datetime.now(tz=dt.UTC).isoformat()
     try:
         response: Response = edit_sent_webhook_message(
             webhook_url=webhook_url_value,
@@ -1210,7 +1219,7 @@ def create_screenshot_webhook(webhook_url: str, entry: Entry, reader: Reader) ->
         )
 
         for quality in (85, 70, 55, 40):
-            jpeg_bytes = capture_full_page_screenshot(
+            jpeg_bytes: bytes | None = capture_full_page_screenshot(
                 entry_link,
                 screenshot_layout=screenshot_layout,
                 screenshot_type="jpeg",
@@ -1288,7 +1297,7 @@ def is_chromium_installed() -> bool:
     def _check() -> bool:
         try:
             with sync_playwright() as playwright:
-                browser = playwright.chromium.launch(
+                browser: Browser = playwright.chromium.launch(
                     headless=True,
                     args=["--disable-dev-shm-usage", "--no-sandbox"],
                 )
@@ -1325,7 +1334,7 @@ def capture_full_page_screenshot(
     try:
         asyncio.get_running_loop()
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-            future = executor.submit(
+            future: concurrent.futures.Future[bytes | None] = executor.submit(
                 _capture_full_page_screenshot_sync,
                 url,
                 screenshot_layout=screenshot_layout,
@@ -1363,7 +1372,7 @@ def _capture_full_page_screenshot_sync(
             )
             try:
                 if screenshot_layout == "mobile":
-                    page = browser.new_page(
+                    page: Page = browser.new_page(
                         viewport={"width": 390, "height": 844},
                         is_mobile=True,
                         has_touch=True,
@@ -1376,9 +1385,9 @@ def _capture_full_page_screenshot_sync(
                         ),
                     )
                 else:
-                    page = browser.new_page(viewport={"width": 1366, "height": 768}, color_scheme="dark")
+                    page: Page = browser.new_page(viewport={"width": 1366, "height": 768}, color_scheme="dark")
 
-                page = cast("Page", page)
+                page: Page = cast("Page", page)
                 # `networkidle` can hang on pages with long-polling/analytics;
                 # load DOM first and then best-effort wait for network idle.
                 page.goto(url, wait_until="domcontentloaded", timeout=30000)
@@ -1445,7 +1454,7 @@ def send_discord_quest_notification(entry: Entry, webhook_url: str, reader: Read
 
         elif content.type == "text/html" and content.value:
             # Convert HTML to text and check for quest links
-            text_value = markdownify(
+            text_value: str = markdownify(
                 html=content.value,
                 strip=["img", "table", "td", "tr", "tbody", "thead"],
                 escape_misc=False,
@@ -1537,14 +1546,14 @@ def get_ttvdrops_campaign_api_url(entry: Entry) -> str:
         if not candidate_url:
             continue
 
-        parsed_url = urlparse(str(candidate_url))
+        parsed_url: ParseResult = urlparse(str(candidate_url))
         if parsed_url.netloc.lower() != "ttvdrops.lovinator.space":
             continue
 
         if re.fullmatch(r"/twitch/api/v1/campaigns/[^/]+/?", parsed_url.path):
             return parsed_url._replace(query="", fragment="").geturl()
 
-        campaign_match = re.fullmatch(r"/twitch/campaigns/([^/]+)/?", parsed_url.path)
+        campaign_match: re.Match[str] | None = re.fullmatch(r"/twitch/campaigns/([^/]+)/?", parsed_url.path)
         if campaign_match:
             campaign_id: str = campaign_match.group(1)
             return parsed_url._replace(
@@ -1573,7 +1582,7 @@ def get_ttvdrops_reward_description(drop: JsonObject, reward: JsonObject) -> str
     return reward_name
 
 
-def extract_ttvdrops_media_gallery_items(value: JsonValue, *, hide_paid: bool = False) -> list[JsonObject]:  # ruff:ignore[complex-structure]
+def extract_ttvdrops_media_gallery_items(value: JSON, *, hide_paid: bool = False) -> list[JsonObject]:  # ruff:ignore[complex-structure]
     """Extract benefit/reward media gallery items from a ttvdrops API response.
 
     Returns:
@@ -1585,7 +1594,7 @@ def extract_ttvdrops_media_gallery_items(value: JsonValue, *, hide_paid: bool = 
         if hide_paid and json_value_to_int(drop.get("required_minutes_watched")) <= 0:
             return
 
-        image_url = reward.get("image_url")
+        image_url: JSON = reward.get("image_url")
         if isinstance(image_url, str):
             add_unique_media_gallery_item(
                 media_items,
@@ -1593,7 +1602,7 @@ def extract_ttvdrops_media_gallery_items(value: JsonValue, *, hide_paid: bool = 
                 description=get_ttvdrops_reward_description(drop, reward),
             )
 
-    def collect_benefit_images(current_value: JsonValue) -> None:
+    def collect_benefit_images(current_value: JSON) -> None:
         if isinstance(current_value, dict):
             for key, child_value in current_value.items():
                 if key in {"benefits", "rewards"} and isinstance(child_value, list):
@@ -1630,7 +1639,7 @@ def fetch_ttvdrops_campaign_media_items(entry: Entry) -> list[JsonObject]:
             logger.warning("Failed to fetch ttvdrops campaign data from %s: %s", api_url, response.text[:500])
             return []
 
-        response_json = cast("JsonValue", response.json())
+        response_json: JSON = cast("JSON", response.json())
     except (HTTPError, ValueError, TypeError):
         logger.exception("Failed to fetch ttvdrops campaign data from %s", api_url)
         return []
@@ -1756,7 +1765,7 @@ def create_components_v2_webhook(
     Returns:
         Webhook payload configured for Components V2.
     """
-    components: list[JsonValue] = [
+    components: list[JSON] = [
         {
             "type": 10,
             "content": get_component_text_display_content(
@@ -1952,7 +1961,7 @@ def send_to_discord(reader: Reader | None = None, feed: Feed | None = None, *, d
     for entry in entries:
         set_entry_as_read(effective_reader, entry)
 
-        if entry.added < datetime.datetime.now(tz=entry.added.tzinfo) - datetime.timedelta(days=1):
+        if entry.added < dt.datetime.now(tz=entry.added.tzinfo) - dt.timedelta(days=1):
             logger.info("Entry is older than 24 hours: %s from %s", entry.id, entry.feed.url)
             continue
 
@@ -1961,7 +1970,7 @@ def send_to_discord(reader: Reader | None = None, feed: Feed | None = None, *, d
             logger.info("No webhook URL found for feed: %s", entry.feed.url)
             continue
 
-        decision = get_entry_filter_decision_from_reader(effective_reader, entry, allow_fetch=True)
+        decision: EntryFilterDecision = get_entry_filter_decision_from_reader(effective_reader, entry, allow_fetch=True)
         if not decision.should_send:
             logger.info("Entry was skipped: %s (%s)", entry.id, decision.reason)
             continue
@@ -2049,12 +2058,12 @@ def truncate_webhook_message(
     if max_content_length <= 3:  # ruff:ignore[magic-value-comparison]
         return webhook_message[:max_content_length]
 
-    head_length = (max_content_length - 3) // 2
-    tail_length = max_content_length - 3 - head_length
+    head_length: int = (max_content_length - 3) // 2
+    tail_length: int = max_content_length - 3 - head_length
     return f"{webhook_message[:head_length]}...{webhook_message[-tail_length:]}"
 
 
-def get_raw_autodiscover_links(reader: Reader, feed_url: str):
+def get_raw_autodiscover_links(reader: Reader, feed_url: str) -> JSON:
     """Return advertised feed links stored after a failed initial update."""
     try:
         return reader.get_tag(feed_url, ".reader.autodiscover", None)
@@ -2085,16 +2094,19 @@ def create_feed(reader: Reader, feed_url: str, webhook_dropdown: str) -> None:  
     clean_feed_url: str = feed_url.strip()
     webhook_url: str = ""
     feed_was_added: bool = False
-    if hooks := reader.get_tag((), "webhooks", []):
+    hooks: JSON = reader.get_tag((), "webhooks", [])
+    if isinstance(hooks, list):
         # Get the webhook URL from the dropdown.
         for hook in hooks:
             if not isinstance(hook, dict):
                 logger.error("Webhook is not a dict: %s", hook)
                 continue
 
-            if hook["name"] == webhook_dropdown:  # pyright: ignore[reportArgumentType]
-                webhook_url = hook["url"]
-                break
+            if hook.get("name") == webhook_dropdown:
+                hook_url: JSON = hook.get("url")
+                if isinstance(hook_url, str):
+                    webhook_url = hook_url
+                    break
 
     if not webhook_url:
         raise HTTPException(status_code=404, detail="Webhook not found")
@@ -2112,7 +2124,7 @@ def create_feed(reader: Reader, feed_url: str, webhook_dropdown: str) -> None:  
     try:
         reader.update_feed(clean_feed_url)
     except ReaderError as e:
-        autodiscover_links = get_raw_autodiscover_links(reader, clean_feed_url)
+        autodiscover_links: JSON = get_raw_autodiscover_links(reader, clean_feed_url)
 
         if feed_was_added:
             remove_invalid_new_feed(reader, clean_feed_url)
@@ -2142,15 +2154,15 @@ def create_feed(reader: Reader, feed_url: str, webhook_dropdown: str) -> None:  
     reader.set_tag(
         clean_feed_url,
         "media_gallery_image_limit",
-        cast("JSONType", 1),
+        cast("JSON", 1),
     )
     global_webhook_text_length_limit: int = coerce_webhook_text_length_limit(
-        cast("JsonValue", reader.get_tag((), "webhook_text_length_limit", 4000)),
+        cast("JSON", reader.get_tag((), "webhook_text_length_limit", 4000)),
     )
     reader.set_tag(
         clean_feed_url,
         "webhook_text_length_limit",
-        cast("JSONType", global_webhook_text_length_limit),
+        cast("JSON", global_webhook_text_length_limit),
     )
 
     # This is the default message that will be sent to Discord.

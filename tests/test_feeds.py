@@ -6,6 +6,7 @@ import tempfile
 from datetime import UTC
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 from typing import LiteralString
 from typing import cast
 from unittest.mock import MagicMock
@@ -40,8 +41,11 @@ from discord_rss_bot.feeds import send_to_discord
 from discord_rss_bot.feeds import set_entry_as_read
 from discord_rss_bot.feeds import truncate_webhook_message
 
+if TYPE_CHECKING:
+    from reader.types import JSON
 
-def get_test_webhook_components(webhook: feeds.DiscordWebhook) -> list[feeds.JsonValue]:
+
+def get_test_webhook_components(webhook: feeds.DiscordWebhook) -> list[JSON]:
     components = webhook.json.get("components")
     assert isinstance(components, list)
     return components
@@ -135,7 +139,7 @@ def test_get_entry_delivery_mode_prefers_delivery_mode_tag() -> None:
     entry = MagicMock()
     entry.feed.url = "https://example.com/feed.xml"
 
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "delivery_mode": "screenshot",
         "should_send_embed": True,
     }.get(key, default)
@@ -150,7 +154,7 @@ def test_get_entry_delivery_mode_falls_back_to_legacy_embed_flag() -> None:
     entry = MagicMock()
     entry.feed.url = "https://example.com/feed.xml"
 
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "delivery_mode": "",
         "should_send_embed": False,
     }.get(key, default)
@@ -173,7 +177,7 @@ def test_send_entry_to_discord_hoyolab_text_mode_uses_text_webhook(
     entry.link = "https://www.hoyolab.com/article/38588239"
 
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "webhook": "https://discord.test/webhook",
         "delivery_mode": "text",
     }.get(key, default)
@@ -206,7 +210,7 @@ def test_send_entry_to_discord_hoyolab_screenshot_mode_uses_screenshot_webhook(
     entry.link = "https://www.hoyolab.com/article/38588239"
 
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "webhook": "https://discord.test/webhook",
         "delivery_mode": "screenshot",
     }.get(key, default)
@@ -239,7 +243,7 @@ def test_send_entry_to_discord_hoyolab_embed_mode_uses_embed_webhook(
     entry.link = "https://www.hoyolab.com/article/38588239"
 
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "webhook": "https://discord.test/webhook",
         "delivery_mode": "embed",
     }.get(key, default)
@@ -291,7 +295,7 @@ def test_get_screenshot_layout_defaults_to_desktop() -> None:
     ],
 )
 def test_get_feed_media_gallery_image_limit_normalizes_stored_tag(
-    tag_value: feeds.JsonValue,
+    tag_value: JSON,
     expected_limit: int,
 ) -> None:
     reader = MagicMock()
@@ -308,7 +312,7 @@ def test_get_feed_media_gallery_image_limit_defaults_to_first_image() -> None:
     reader = MagicMock()
     feed = MagicMock()
     feed.url = "https://example.com/feed.xml"
-    reader.get_tag.side_effect = lambda resource, key, default=None: default  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: default  # ruff:ignore[unused-lambda-parameter]
 
     result = feeds.get_feed_media_gallery_image_limit(reader, feed)
 
@@ -363,7 +367,7 @@ def test_apply_feed_webhook_identity_uses_steam_game_name_for_username_fallback(
     entry = MagicMock()
     entry.feed = feed
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: (  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: (  # ruff:ignore[unused-lambda-parameter]
         "Dota 2" if key == "steam_game_name" else default
     )
 
@@ -386,7 +390,7 @@ def test_apply_feed_webhook_identity_uses_steam_game_name_for_username_fallback(
     ],
 )
 def test_get_feed_webhook_text_length_limit_normalizes_stored_tag(
-    tag_value: feeds.JsonValue,
+    tag_value: JSON,
     expected_limit: int,
 ) -> None:
     reader = MagicMock()
@@ -403,7 +407,7 @@ def test_get_feed_webhook_text_length_limit_defaults_to_discord_limit() -> None:
     reader = MagicMock()
     feed = MagicMock()
     feed.url = "https://example.com/feed.xml"
-    reader.get_tag.side_effect = lambda resource, key, default=None: default  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: default  # ruff:ignore[unused-lambda-parameter]
 
     result = feeds.get_feed_webhook_text_length_limit(reader, feed)
 
@@ -412,7 +416,7 @@ def test_get_feed_webhook_text_length_limit_defaults_to_discord_limit() -> None:
 
 def test_create_feed_inherits_global_screenshot_layout() -> None:
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "webhooks": [{"name": "Main", "url": "https://discord.com/api/webhooks/123/abc"}],
         "screenshot_layout": "mobile",
     }.get(key, default)
@@ -424,7 +428,7 @@ def test_create_feed_inherits_global_screenshot_layout() -> None:
 
 def test_create_feed_inherits_global_text_delivery_mode() -> None:
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "webhooks": [{"name": "Main", "url": "https://discord.com/api/webhooks/123/abc"}],
         "screenshot_layout": "desktop",
         "delivery_mode": "text",
@@ -438,7 +442,7 @@ def test_create_feed_inherits_global_text_delivery_mode() -> None:
 
 def test_create_feed_enables_sent_webhook_tracking_by_default() -> None:
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "webhooks": [{"name": "Main", "url": "https://discord.com/api/webhooks/123/abc"}],
         "screenshot_layout": "desktop",
         "delivery_mode": "embed",
@@ -451,7 +455,7 @@ def test_create_feed_enables_sent_webhook_tracking_by_default() -> None:
 
 def test_create_feed_sets_default_media_gallery_image_limit() -> None:
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "webhooks": [{"name": "Main", "url": "https://discord.com/api/webhooks/123/abc"}],
         "screenshot_layout": "desktop",
         "delivery_mode": "embed",
@@ -468,7 +472,7 @@ def test_create_feed_sets_default_media_gallery_image_limit() -> None:
 
 def test_create_feed_sets_default_webhook_text_length_limit() -> None:
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "webhooks": [{"name": "Main", "url": "https://discord.com/api/webhooks/123/abc"}],
         "screenshot_layout": "desktop",
         "delivery_mode": "embed",
@@ -485,7 +489,7 @@ def test_create_feed_sets_default_webhook_text_length_limit() -> None:
 
 def test_create_feed_inherits_global_webhook_text_length_limit() -> None:
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "webhooks": [{"name": "Main", "url": "https://discord.com/api/webhooks/123/abc"}],
         "screenshot_layout": "desktop",
         "delivery_mode": "embed",
@@ -503,7 +507,7 @@ def test_create_feed_inherits_global_webhook_text_length_limit() -> None:
 
 def test_create_feed_falls_back_to_embed_when_global_delivery_mode_is_invalid() -> None:
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "webhooks": [{"name": "Main", "url": "https://discord.com/api/webhooks/123/abc"}],
         "screenshot_layout": "desktop",
         "delivery_mode": "invalid",
@@ -519,7 +523,7 @@ def test_create_feed_removes_new_feed_when_initial_update_fails() -> None:
     feed_url = "https://example.com/not-a-feed"
     autodiscover_links = [{"href": "https://example.com/feed.xml", "type": "application/rss+xml"}]
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "webhooks": [{"name": "Main", "url": "https://discord.com/api/webhooks/123/abc"}],
         ".reader.autodiscover": autodiscover_links,
     }.get(key, default)
@@ -535,7 +539,7 @@ def test_create_feed_removes_new_feed_when_initial_update_fails() -> None:
 def test_create_feed_does_not_remove_existing_feed_when_update_fails() -> None:
     feed_url = "https://example.com/existing-feed.xml"
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "webhooks": [{"name": "Main", "url": "https://discord.com/api/webhooks/123/abc"}],
     }.get(key, default)
     reader.add_feed.side_effect = FeedExistsError(feed_url)
@@ -561,7 +565,7 @@ def test_create_screenshot_webhook_adds_image_file(
     entry.id = "entry-abc"
     entry.link = "https://example.com/article"
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "screenshot_layout": "mobile",
     }.get(key, default)
 
@@ -598,7 +602,7 @@ def test_create_screenshot_webhook_retries_jpeg_when_png_too_large(
     entry.id = "entry-large"
     entry.link = "https://example.com/large-article"
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "screenshot_layout": "desktop",
     }.get(key, default)
 
@@ -634,7 +638,7 @@ def test_create_screenshot_webhook_falls_back_when_all_formats_too_large(
     entry.id = "entry-too-large"
     entry.link = "https://example.com/very-large"
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "screenshot_layout": "desktop",
     }.get(key, default)
 
@@ -737,7 +741,7 @@ def test_create_text_webhook_uses_feed_text_length_limit(mock_replace_tags_in_te
     entry = MagicMock()
     entry.feed.url = "https://example.com/feed.xml"
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "custom_message": "{{entry_title}}",
         "webhook_text_length_limit": 20,
     }.get(key, default)
@@ -763,7 +767,7 @@ def test_create_embed_webhook_uses_media_gallery_for_entry_images(
     mock_fetch_ttvdrops_campaign_media_items: MagicMock,
 ) -> None:
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "media_gallery_image_limit": 10,
         "webhook_text_length_limit": 4000,
     }.get(key, default)
@@ -809,7 +813,7 @@ def test_create_embed_webhook_uses_feed_text_length_limit_for_media_gallery(
     mock_fetch_ttvdrops_campaign_media_items: MagicMock,
 ) -> None:
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "media_gallery_image_limit": 10,
         "webhook_text_length_limit": 20,
     }.get(key, default)
@@ -841,7 +845,7 @@ def test_create_embed_webhook_can_limit_media_gallery_to_first_image(
     mock_fetch_ttvdrops_campaign_media_items: MagicMock,
 ) -> None:
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "media_gallery_image_limit": 1,
         "webhook_text_length_limit": 4000,
     }.get(key, default)
@@ -874,7 +878,7 @@ def test_create_embed_webhook_can_disable_media_images(
     mock_fetch_ttvdrops_campaign_media_items: MagicMock,
 ) -> None:
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "media_gallery_image_limit": 0,
         "webhook_text_length_limit": 4000,
     }.get(key, default)
@@ -910,7 +914,7 @@ def test_create_embed_webhook_can_use_steam_game_icon_thumbnail(
     mock_fetch_ttvdrops_campaign_media_items: MagicMock,
 ) -> None:
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "media_gallery_image_limit": 0,
         "webhook_text_length_limit": 4000,
     }.get(key, default)
@@ -930,7 +934,7 @@ def test_create_embed_webhook_uses_feed_text_length_limit_for_regular_embed_desc
     mock_fetch_ttvdrops_campaign_media_items: MagicMock,
 ) -> None:
     reader = MagicMock()
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "media_gallery_image_limit": 0,
         "webhook_text_length_limit": 20,
     }.get(key, default)
@@ -1177,7 +1181,7 @@ def test_send_entry_to_discord_uses_screenshot_mode(
     entry.feed.url = "https://example.com/feed.xml"
     entry.feed_url = "https://example.com/feed.xml"
 
-    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-argument]
+    reader.get_tag.side_effect = lambda resource, key, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "webhook": "https://discord.com/api/webhooks/123/abc",
     }.get(key, default)
 
@@ -1223,7 +1227,7 @@ def test_send_entry_to_discord_youtube_feed(
 
     # Mock the tags — with no delivery_mode tag and should_send_embed=True,
     # the entry delivery mode will be "embed", which calls create_embed_webhook.
-    mock_reader.get_tag.side_effect = lambda feed, tag, default=None: {  # ruff:ignore[unused-lambda-argument]
+    mock_reader.get_tag.side_effect = lambda feed, tag, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "webhook": "https://discord.com/api/webhooks/123/abc",
         "should_send_embed": True,
     }.get(tag, default)
@@ -1483,9 +1487,9 @@ def test_execute_webhook_logs_info_on_success(
 @patch("discord_rss_bot.feeds.send_webhook_message")
 def test_execute_webhook_records_sent_webhook_message(mock_send_webhook_message: MagicMock) -> None:
     webhook_url = "https://discord.com/api/webhooks/123/abc"
-    state: dict[str, feeds.JsonValue] = {}
+    state: dict[str, JSON] = {}
 
-    def get_tag(_resource: str | tuple[()], key: str, default: feeds.JsonValue = None) -> feeds.JsonValue:
+    def get_tag(_resource: str | tuple[()], key: str, default: JSON = None) -> JSON:
         if key == "sent_webhooks":
             return state.get("sent_webhooks", default)
         if key == "save_sent_webhooks":
@@ -1496,7 +1500,7 @@ def test_execute_webhook_records_sent_webhook_message(mock_send_webhook_message:
             return "text"
         return default
 
-    def set_tag(_resource: str | tuple[()], key: str, value: feeds.JsonValue) -> None:
+    def set_tag(_resource: str | tuple[()], key: str, value: JSON) -> None:
         state[key] = value
 
     reader = MagicMock()
@@ -1571,7 +1575,7 @@ def test_execute_webhook_does_not_record_when_feed_tracking_disabled(mock_send_w
 def test_send_webhook_message_posts_components_with_httpx2(mock_request: MagicMock) -> None:
     response = MagicMock(status_code=200, text='{"id": "message-1"}')
     mock_request.return_value = response
-    components: list[feeds.JsonValue] = [
+    components: list[JSON] = [
         {
             "type": 10,
             "content": "# Component update",
@@ -1616,7 +1620,7 @@ def test_send_webhook_message_uploads_files_as_multipart(mock_request: MagicMock
     assert "json" not in mock_request.call_args.kwargs
 
 
-@patch("discord_rss_bot.feeds.time.sleep")
+@patch("discord_rss_bot.feeds._sleep")
 @patch("discord_rss_bot.feeds.httpx2.request")
 def test_request_discord_webhook_retries_rate_limit_with_httpx2(
     mock_request: MagicMock,
@@ -1682,7 +1686,7 @@ def test_update_sent_webhooks_for_modified_entries_edits_changed_payload(
 ) -> None:
     webhook_url = "https://discord.com/api/webhooks/123/abc"
     old_payload: JsonObject = {"content": "Old title", "embeds": [], "attachments": []}
-    state: dict[str, feeds.JsonValue] = {
+    state: dict[str, JSON] = {
         "sent_webhooks": [
             {
                 "feed_url": "https://example.com/feed.xml",
@@ -1696,14 +1700,14 @@ def test_update_sent_webhooks_for_modified_entries_edits_changed_payload(
         ],
     }
 
-    def get_tag(_resource: str | tuple[()], key: str, default: feeds.JsonValue = None) -> feeds.JsonValue:
+    def get_tag(_resource: str | tuple[()], key: str, default: JSON = None) -> JSON:
         if key == "sent_webhooks":
             return state["sent_webhooks"]
         if key == "save_sent_webhooks":
             return True
         return default
 
-    def set_tag(_resource: str | tuple[()], key: str, value: feeds.JsonValue) -> None:
+    def set_tag(_resource: str | tuple[()], key: str, value: JSON) -> None:
         state[key] = value
 
     entry = MagicMock()

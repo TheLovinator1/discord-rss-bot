@@ -22,6 +22,7 @@ from typing import ClassVar
 from typing import cast
 
 import requests
+from reader.types import JSON
 
 from discord_rss_bot.extensions.base import FeedExtension
 from discord_rss_bot.webhook import DiscordEmbed
@@ -34,8 +35,7 @@ if TYPE_CHECKING:
 
 logger: logging.Logger = logging.getLogger(__name__)
 
-type JsonValue = bool | int | float | str | list[JsonValue] | dict[str, JsonValue] | None
-type JsonObject = dict[str, JsonValue]
+type JsonObject = dict[str, JSON]
 
 
 def is_c3kay_feed_url(feed_url: str) -> bool:
@@ -134,7 +134,7 @@ def _cached_fetch_post(post_id: str) -> JsonObject | None:
     return post_data
 
 
-def _as_json_object(value: JsonValue) -> JsonObject:
+def _as_json_object(value: JSON) -> JsonObject:
     return cast("JsonObject", value) if isinstance(value, dict) else {}
 
 
@@ -424,7 +424,7 @@ class HoyolabExtension(FeedExtension):
         classification: JsonObject = _as_json_object(post_data.get("classification"))
         classification_name: str = str(classification.get("name", "")) if classification else ""
 
-        topics_value: JsonValue = post_data.get("topics", [])
+        topics_value: JSON = post_data.get("topics", [])
         topic_names: list[str] = []
         if isinstance(topics_value, list):
             for t in topics_value:
@@ -455,7 +455,7 @@ class HoyolabExtension(FeedExtension):
         self,
         webhook: DiscordWebhook,
         entry: Entry,
-        reader: Reader,  # ruff:ignore[unused-method-argument]
+        reader: Reader,  # ruff:ignore[unused-method-parameter]
     ) -> DiscordWebhook:
         """Replace the embed with richer Hoyolab content when applicable.
 
@@ -508,7 +508,7 @@ class HoyolabExtension(FeedExtension):
 
         content_data: JsonObject = {}
         with contextlib.suppress(json.JSONDecodeError, ValueError):
-            loaded = cast("JsonValue", json.loads(content_raw))
+            loaded = cast("JSON", json.loads(content_raw))
             content_data = _as_json_object(loaded)
 
         description: str = str(content_data.get("describe", ""))
@@ -520,7 +520,7 @@ class HoyolabExtension(FeedExtension):
         discord_embed.set_url(entry_link)
 
         # Image list
-        image_list_value: JsonValue = post_data.get("image_list", [])
+        image_list_value: JSON = post_data.get("image_list", [])
         image_list: list[JsonObject] = (
             [cast("JsonObject", item) for item in image_list_value if isinstance(item, dict)]
             if isinstance(image_list_value, list)
@@ -589,7 +589,7 @@ class HoyolabExtension(FeedExtension):
         if not structured_content:
             return
         with contextlib.suppress(json.JSONDecodeError, ValueError):
-            loaded_structured = cast("JsonValue", json.loads(structured_content))
+            loaded_structured = cast("JSON", json.loads(structured_content))
             structured_items: list[JsonObject] = (
                 [cast("JsonObject", item) for item in loaded_structured if isinstance(item, dict)]
                 if isinstance(loaded_structured, list)

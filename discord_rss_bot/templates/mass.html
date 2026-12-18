@@ -9,10 +9,15 @@
     {% if message %}
         <div class="alert alert-info alert-dismissible fade show" role="alert">
             <pre>{{ message }}</pre>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            <button type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Close"></button>
         </div>
     {% endif %}
-    <ul class="nav nav-tabs nav-dark border-dark mb-3" id="massTabs" role="tablist">
+    <ul class="nav nav-tabs nav-dark border-dark mb-3"
+        id="massTabs"
+        role="tablist">
         <li class="nav-item" role="presentation">
             <button class="nav-link text-muted {% if active_tab == 'create' %}active bg-dark text-light{% endif %}"
                     id="create-tab"
@@ -21,9 +26,7 @@
                     type="button"
                     role="tab"
                     aria-controls="create"
-                    aria-selected="{% if active_tab == 'create' %}true{% else %}false{% endif %}">
-                Mass Create
-            </button>
+                    aria-selected="{% if active_tab == 'create' %}true{% else %}false{% endif %}">Mass Create</button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link text-muted {% if active_tab == 'delete' %}active bg-dark text-light{% endif %}"
@@ -33,9 +36,7 @@
                     type="button"
                     role="tab"
                     aria-controls="delete"
-                    aria-selected="{% if active_tab == 'delete' %}true{% else %}false{% endif %}">
-                Mass Delete
-            </button>
+                    aria-selected="{% if active_tab == 'delete' %}true{% else %}false{% endif %}">Mass Delete</button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link text-muted {% if active_tab == 'modify' %}active bg-dark text-light{% endif %}"
@@ -45,9 +46,7 @@
                     type="button"
                     role="tab"
                     aria-controls="modify"
-                    aria-selected="{% if active_tab == 'modify' %}true{% else %}false{% endif %}">
-                Mass Modify
-            </button>
+                    aria-selected="{% if active_tab == 'modify' %}true{% else %}false{% endif %}">Mass Modify</button>
         </li>
     </ul>
     <div class="tab-content" id="massTabsContent">
@@ -66,7 +65,9 @@
                                   id="feed_urls"
                                   class="form-control bg-dark border-dark text-muted"
                                   rows="10"
-                                  placeholder="https://example.com/feed.xml&#10;https://other.com/rss&#10;https://third.com/atom">{{ feed_urls or '' }}</textarea>
+                                  placeholder="https://example.com/feed.xml
+                                              https://other.com/rss
+                                              https://third.com/atom">{{ feed_urls or '' }}</textarea>
                     </div>
                     <div class="mb-3">
                         <label for="webhook_dropdown" class="form-label">Webhook</label>
@@ -74,7 +75,9 @@
                                 id="webhook_dropdown"
                                 name="webhook_dropdown"
                                 required>
-                            <option value="" {% if not selected_webhook %}selected{% endif %} disabled>Choose webhook...</option>
+                            <option value=""
+                                    {% if not selected_webhook %}selected{% endif %}
+                                    disabled>Choose webhook...</option>
                             {% for hook in webhooks %}
                                 <option value="{{ hook.name }}"
                                         {% if hook.name == selected_webhook %}selected{% endif %}>{{ hook.name }}</option>
@@ -92,12 +95,13 @@
                             <li class="mb-2 {% if result.success %}text-success{% else %}text-danger{% endif %}">
                                 <strong>{{ result.url }}</strong>
                                 {% if result.success %}
-                                    &check; Added
+                                    ✓ Added
                                     {% if result.feed_url %}
-                                        - <a class="text-success" href="/feed?feed_url={{ result.feed_url|encode_url }}">View feed</a>
+                                        - <a class="text-success"
+                                             href="/feed?feed_url={{ result.feed_url|encode_url }}">View feed</a>
                                     {% endif %}
                                 {% else %}
-                                    &cross; {{ result.error }}
+                                    ✗ {{ result.error }}
                                 {% endif %}
                             </li>
                         {% endfor %}
@@ -137,7 +141,8 @@
                                                    name="feed_urls"
                                                    value="{{ feed.url }}"
                                                    id="delete-{{ group.group_idx }}-{{ item.feed_idx }}" />
-                                            <label class="form-check-label text-muted" for="delete-{{ group.group_idx }}-{{ item.feed_idx }}">
+                                            <label class="form-check-label text-muted"
+                                                   for="delete-{{ group.group_idx }}-{{ item.feed_idx }}">
                                                 {% if feed.title %}
                                                     {{ feed.title }}
                                                 {% else %}
@@ -170,9 +175,9 @@
                             <li class="mb-2 {% if result.success %}text-success{% else %}text-danger{% endif %}">
                                 <strong>{{ result.url }}</strong>
                                 {% if result.success %}
-                                    &check; Deleted
+                                    ✓ Deleted
                                 {% else %}
-                                    &cross; {{ result.error }}
+                                    ✗ {{ result.error }}
                                 {% endif %}
                             </li>
                         {% endfor %}
@@ -236,13 +241,21 @@
                                         id="modify_action"
                                         name="modify_action"
                                         required>
-                                    <option value="" disabled {% if not modify_action %}selected{% endif %}>Choose action...</option>
-                                    <option value="pause" {% if modify_action == 'pause' %}selected{% endif %}>Pause (disable updates)</option>
-                                    <option value="unpause" {% if modify_action == 'unpause' %}selected{% endif %}>Unpause (enable updates)</option>
-                                    <option value="change_webhook" {% if modify_action == 'change_webhook' %}selected{% endif %}>Change webhook</option>
-                                    <option value="delivery_mode" {% if modify_action == 'delivery_mode' %}selected{% endif %}>Change delivery mode</option>
-                                    <option value="screenshot_layout" {% if modify_action == 'screenshot_layout' %}selected{% endif %}>Change screenshot layout</option>
-                                    <option value="update_interval" {% if modify_action == 'update_interval' %}selected{% endif %}>Change update interval (minutes)</option>
+                                    <option value=""
+                                            disabled
+                                            {% if not modify_action %}selected{% endif %}>Choose action...</option>
+                                    <option value="pause"
+                                            {% if modify_action == 'pause' %}selected{% endif %}>Pause (disable updates)</option>
+                                    <option value="unpause"
+                                            {% if modify_action == 'unpause' %}selected{% endif %}>Unpause (enable updates)</option>
+                                    <option value="change_webhook"
+                                            {% if modify_action == 'change_webhook' %}selected{% endif %}>Change webhook</option>
+                                    <option value="delivery_mode"
+                                            {% if modify_action == 'delivery_mode' %}selected{% endif %}>Change delivery mode</option>
+                                    <option value="screenshot_layout"
+                                            {% if modify_action == 'screenshot_layout' %}selected{% endif %}>Change screenshot layout</option>
+                                    <option value="update_interval"
+                                            {% if modify_action == 'update_interval' %}selected{% endif %}>Change update interval (minutes)</option>
                                 </select>
                             </div>
                             <div class="col-md-4" id="modify-value-group">
@@ -271,9 +284,9 @@
                             <li class="mb-2 {% if result.success %}text-success{% else %}text-danger{% endif %}">
                                 <strong>{{ result.url }}</strong>
                                 {% if result.success %}
-                                    &check; {{ result.action_taken }}
+                                    ✓ {{ result.action_taken }}
                                 {% else %}
-                                    &cross; {{ result.error }}
+                                    ✗ {{ result.error }}
                                 {% endif %}
                             </li>
                         {% endfor %}
