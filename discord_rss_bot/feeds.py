@@ -176,12 +176,33 @@ def get_feed_display_name(feed: Feed, reader: Reader | None = None) -> str:
         return title or url
 
 
+def _error_text_indicates_rate_limit(error_text: object) -> bool:
+    """Return whether an update error message looks like rate limiting or blocking."""
+    if not isinstance(error_text, str):
+        return False
+    lowered = error_text.lower()
+    markers: tuple[str, ...] = (
+        "429 client error",
+        "http error: 429",
+        "too many requests",
+        "rate limit",
+        "rate-limited",
+        "403 client error: blocked",
+        "blocked for url",
+    )
+    return any(marker in lowered for marker in markers)
+
+
 def _update_history_was_rate_limited(update_history: object) -> bool:
     """Return whether the most recent update history entry was rate limited."""
     if not isinstance(update_history, list | tuple) or not update_history:
         return False
-    metadata = getattr(update_history[-1], "metadata", None)
-    return bool(getattr(metadata, "rate_limited", False))
+    last_update = update_history[-1]
+    metadata = getattr(last_update, "metadata", None)
+    if getattr(metadata, "rate_limited", False):
+        return True
+    result = getattr(last_update, "result", None)
+    return _error_text_indicates_rate_limit(getattr(result, "value_str", None))
 
 
 def feed_was_rate_limited(reader: Reader, feed: Feed) -> bool:
@@ -191,8 +212,12 @@ def feed_was_rate_limited(reader: Reader, feed: Feed) -> bool:
     reader storage is queried directly when it is not available on the feed.
 
     Returns:
-        bool: True if the last retrieval had rate limit metadata set.
+        bool: True if the last retrieval was rate limited or blocked in a way
+            that delays the next update.
     """
+    last_exception = getattr(feed, "last_exception", None)
+    if _error_text_indicates_rate_limit(getattr(last_exception, "value_str", None)):
+        return True
     if _update_history_was_rate_limited(getattr(feed, "update_history", None)):
         return True
 

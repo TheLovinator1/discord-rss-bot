@@ -2209,6 +2209,7 @@ async def get_feed(  # ruff:ignore[complex-structure, too-many-branches, too-man
     request: Request,
     reader: Annotated[Reader, Depends(get_reader_dependency)],
     starting_after: str = "",
+    message: str = "",
 ):
     """Get a feed by URL.
 
@@ -2216,6 +2217,7 @@ async def get_feed(  # ruff:ignore[complex-structure, too-many-branches, too-man
         feed_url: The feed to add.
         request: The request object.
         starting_after: The entry to start after. Used for pagination.
+        message: Optional message to display to the user.
         reader: The Reader instance.
 
     Returns:
@@ -2286,7 +2288,7 @@ async def get_feed(  # ruff:ignore[complex-structure, too-many-branches, too-man
                 "delivery_mode": "text",
                 "screenshot_layout": "desktop",
                 "last_entry": None,
-                "messages": msg,
+                "messages": msg or message or None,
                 "is_show_more_entries_button_visible": is_show_more_entries_button_visible,
                 "total_entries": total_entries,
                 "feed_interval": feed_interval,
@@ -2373,6 +2375,7 @@ async def get_feed(  # ruff:ignore[complex-structure, too-many-branches, too-man
         "max_webhook_text_length_limit": 4000,
         "save_sent_webhooks": feed_saves_sent_webhooks(reader, feed),
         "chromium_installed": is_chromium_installed(),
+        "messages": message or None,
     }
     return templates.TemplateResponse(request=request, name="feed.html", context=context)
 
@@ -2825,11 +2828,18 @@ async def update_feed(
     Raises:
         HTTPException: If the feed is not found.
     """
+    clean_feed_url: str = feed_url.strip()
     try:
-        clean_feed_url: str = feed_url.strip()
         modified_entries: list[tuple[str, str]] = update_feed_and_collect_modified_entries(reader, clean_feed_url)
     except FeedNotFoundError as e:
         raise HTTPException(status_code=404, detail="Feed not found") from e
+    except ReaderError as e:
+        logger.exception("Failed to update feed: %s", clean_feed_url)
+        message: str = f"Failed to update feed: {e}"
+        return RedirectResponse(
+            url=(f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}&message={urllib.parse.quote(message)}"),
+            status_code=303,
+        )
 
     try:
         update_sent_webhooks_for_modified_entries(reader, modified_entries)

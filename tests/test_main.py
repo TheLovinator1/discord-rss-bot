@@ -18,6 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 from reader import FeedExistsError
 from reader import FeedNotFoundError
+from reader import ReaderError
 
 import discord_rss_bot.main as main_module
 from discord_rss_bot import feeds
@@ -403,6 +404,42 @@ def test_dashboard_warns_about_rate_limited_feeds() -> None:
     assert "Rate limited" in response.text
 
 
+def test_dashboard_warns_about_blocked_rate_limited_feeds() -> None:
+    """Blocked feeds whose updates are delayed should show the rate limit warning."""
+    blocked_feed = SimpleNamespace(
+        url="https://old.reddit.com/user/MeguminShiro.rss",
+        title="MeguminShiro",
+        authors_str="",
+        updates_enabled=True,
+        last_exception=SimpleNamespace(
+            value_str=(
+                "bad HTTP status code: 'https://old.reddit.com/user/MeguminShiro.rss': "
+                "403 Client Error: Blocked for url: https://old.reddit.com/login/?reason=lor2"
+            ),
+        ),
+    )
+    stub_reader = MagicMock()
+    stub_reader.get_feeds.return_value = [blocked_feed]
+    stub_reader.get_tag.side_effect = lambda resource, key, default=None: (
+        [{"name": webhook_name, "url": webhook_url}]
+        if resource == () and key == "webhooks"
+        else webhook_url
+        if isinstance(resource, str) and key == "webhook"
+        else default
+    )
+    stub_reader.get_feed_counts.return_value = SimpleNamespace(total=1, broken=1, updates_enabled=1)
+    stub_reader.get_entry_counts.return_value = SimpleNamespace(total=0, averages=(0, 0, 0))
+    app.dependency_overrides[get_reader_dependency] = lambda: stub_reader
+
+    try:
+        response: Response = client.get(url="/")
+    finally:
+        app.dependency_overrides = {}
+
+    assert response.status_code == 200
+    assert "Rate limited" in response.text
+
+
 def test_feed_page_warns_about_rate_limited_feeds() -> None:
     """The feed page should explain that rate limiting delayed the next update."""
 
@@ -423,6 +460,70 @@ def test_feed_page_warns_about_rate_limited_feeds() -> None:
     class StubReader:
         def __init__(self) -> None:
             self.feed = DummyFeed(url="https://example.com/limited.xml", title="Limited Feed")
+
+        def get_feed(self, feed_url: str) -> DummyFeed:
+            assert feed_url == self.feed.url
+            return self.feed
+
+        def get_tag(self, _resource: str | DummyFeed, key: str, default: TestTagValue = None) -> TestTagValue:
+            return {
+                "webhooks": [],
+                "delivery_mode": "embed",
+                "screenshot_layout": "desktop",
+                "media_gallery_image_limit": 0,
+                "webhook_text_length_limit": 4000,
+                "save_sent_webhooks": True,
+            }.get(key, default)
+
+        def get_entry_counts(self, **_kwargs: TestKwargValue) -> SimpleNamespace:
+            return SimpleNamespace(total=0)
+
+        def get_entries(self, **_kwargs: TestKwargValue) -> list[Entry]:
+            return []
+
+        def get_feed_counts(self, **_kwargs: TestKwargValue) -> SimpleNamespace:
+            return SimpleNamespace()
+
+    stub = StubReader()
+    app.dependency_overrides[get_reader_dependency] = lambda: stub
+
+    try:
+        with patch("discord_rss_bot.main.create_html_for_feed", return_value=""):
+            response: Response = client.get(url="/feed", params={"feed_url": stub.feed.url})
+
+        assert response.status_code == 200, f"/feed failed: {response.text}"
+        assert "Rate limited" in response.text
+        assert "next update is delayed" in response.text
+    finally:
+        app.dependency_overrides = {}
+
+
+def test_feed_page_warns_about_blocked_rate_limited_feeds() -> None:
+    """A blocked feed error should show the delayed update warning on /feed."""
+
+    @dataclass(slots=True)
+    class DummyFeed:
+        url: str
+        title: str
+        updates_enabled: bool = True
+        last_exception: SimpleNamespace | None = field(
+            default_factory=lambda: SimpleNamespace(
+                type_name="ParseError",
+                value_str="403 Client Error: Blocked for url: https://old.reddit.com/login/?reason=lor2",
+                traceback_str="",
+            ),
+        )
+        added: None = None
+        last_updated: None = None
+        last_retrieved: None = None
+        update_after: None = None
+
+    class StubReader:
+        def __init__(self) -> None:
+            self.feed = DummyFeed(
+                url="https://old.reddit.com/user/MeguminShiro.rss",
+                title="MeguminShiro",
+            )
 
         def get_feed(self, feed_url: str) -> DummyFeed:
             assert feed_url == self.feed.url
@@ -1664,6 +1765,39 @@ def test_update_feed_not_found() -> None:
     # Check that it returns a 404 status code
     assert response.status_code == 404, f"Expected 404 for non-existent feed, got: {response.status_code}"
     assert "Feed not found" in response.text
+
+
+def test_update_feed_error_redirects_with_message() -> None:
+    """Feed update failures should redirect back to the feed page instead of returning 500."""
+
+    class StubReader:
+        pass
+
+    stub_reader = StubReader()
+    app.dependency_overrides[get_reader_dependency] = lambda: stub_reader
+
+    try:
+        with (
+            patch(
+                "discord_rss_bot.main.update_feed_and_collect_modified_entries",
+                side_effect=ReaderError("bad HTTP status code: 403 Blocked"),
+            ),
+            patch("discord_rss_bot.main.update_sent_webhooks_for_modified_entries") as mock_update_webhooks,
+        ):
+            response: Response = client.get(
+                url="/update",
+                params={"feed_url": "https://example.com/feed.xml"},
+                follow_redirects=False,
+            )
+
+        assert response.status_code == 303, f"Expected redirect after failed update, got: {response.text}"
+        location: str = response.headers.get("location", "")
+        assert "/feed?feed_url=" in location
+        assert "message=" in location
+        assert "Failed%20to%20update%20feed" in location
+        mock_update_webhooks.assert_not_called()
+    finally:
+        app.dependency_overrides = {}
 
 
 def test_update_feed_updates_saved_webhooks_for_modified_entries() -> None:
