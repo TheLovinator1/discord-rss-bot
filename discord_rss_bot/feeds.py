@@ -44,6 +44,7 @@ from reader import FeedNotFoundError
 from reader import Reader
 from reader import ReaderError
 from reader import StorageError
+from reader._types import FeedFilter  # ruff:ignore[import-private-name]
 from reader.types import JSON
 from reader.types import EntryUpdateStatus
 from reader.types import UpdatedFeed
@@ -173,6 +174,41 @@ def get_feed_display_name(feed: Feed, reader: Reader | None = None) -> str:
         return html.unescape(title) if title else url
     except (TypeError, AttributeError):
         return title or url
+
+
+def _update_history_was_rate_limited(update_history: object) -> bool:
+    """Return whether the most recent update history entry was rate limited."""
+    if not isinstance(update_history, list | tuple) or not update_history:
+        return False
+    metadata = getattr(update_history[-1], "metadata", None)
+    return bool(getattr(metadata, "rate_limited", False))
+
+
+def feed_was_rate_limited(reader: Reader, feed: Feed) -> bool:
+    """Return whether the feed's most recent retrieval was rate limited.
+
+    The public Feed object does not expose update history metadata, so the
+    reader storage is queried directly when it is not available on the feed.
+
+    Returns:
+        bool: True if the last retrieval had rate limit metadata set.
+    """
+    if _update_history_was_rate_limited(getattr(feed, "update_history", None)):
+        return True
+
+    try:
+        storage = getattr(reader, "_storage", None)
+        if storage is None:
+            return False
+        feeds_for_update = storage.get_feeds_for_update(FeedFilter(feed_url=feed.url))
+        for feed_for_update in feeds_for_update:
+            if getattr(feed_for_update, "url", None) != feed.url:
+                continue
+            return _update_history_was_rate_limited(getattr(feed_for_update, "update_history", None))
+    except Exception:
+        logger.exception("Failed to check rate limit metadata for feed: %s", feed.url)
+        return False
+    return False
 
 
 def extract_domain(url: str) -> str:  # ruff:ignore[too-many-return-statements]

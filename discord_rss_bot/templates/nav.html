@@ -51,18 +51,14 @@
                 {% endif %}
             </ul>
             {# Search #}
-            <form action="/search" method="get" class="ms-auto w-50 input-group">
+            <form action="/search" method="get" class="ms-auto navbar-search input-group input-group-sm">
                 <input name="query"
                        class="form-control bg-dark border-dark text-muted"
                        type="search"
-                       placeholder="Search" />
+                       placeholder="Search"
+                       required />
+                <button class="btn btn-dark border-dark text-muted" type="submit">Search</button>
             </form>
-            {# Donate button #}
-            <ul class="navbar-nav ms-auto">
-                <li class="nav-item d-none d-md-block">
-                    <a class="nav-link" href="https://github.com/sponsors/TheLovinator1">Donate ❤️</a>
-                </li>
-            </ul>
         </div>
     </div>
 </nav>

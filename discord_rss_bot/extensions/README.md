@@ -9,13 +9,13 @@ Extensions are Python plugins that extract data from RSS/Atom entries and/or mut
 
 ---
 
-## TL;DR — Make an Extension
+## TL;DR - Make an Extension
 
 Drop a `.py` file in your `extensions/` dir (or `$EXTENSIONS_DIR`). Subclass `FeedExtension`:
 
 ```python
 """
-Word count example — provides {{word_count}} per entry.
+Word count example - provides {{word_count}} per entry.
 """
 from __future__ import annotations
 import logging
@@ -59,8 +59,8 @@ Then restart the bot, enable it in the web UI's Extensions page, and use `{{word
 
 Called for every entry. Return `{var: value}` pairs. Missing variables from `provides_variables` get filled with `""`.
 
-- `entry.content` — list of `Content` objects (`.value`, `.type`)
-- `entry.summary` — plain-text string
+- `entry.content` - list of `Content` objects (`.value`, `.type`)
+- `entry.summary` - plain-text string
 - `entry.feed.url`, `entry.link`, `entry.title`, `entry.id`, etc.
 
 ### `modify_webhook(self, webhook: DiscordWebhook, entry: Entry, reader: Reader) -> DiscordWebhook` (optional)
@@ -96,8 +96,8 @@ webhook.add_file(file=bytes_, filename="img.png")
 
 ### Utility Class Methods
 
-- `matches_feed_url(cls, feed_url) → bool` — checks `feed_url` against `auto_enable_url_patterns`
-- `get_enabled_variables(cls, registry, enabled_names) → list[str]` — sorted union of `provides_variables` for enabled extensions
+- `matches_feed_url(cls, feed_url) → bool` - checks `feed_url` against `auto_enable_url_patterns`
+- `get_enabled_variables(cls, registry, enabled_names) → list[str]` - sorted union of `provides_variables` for enabled extensions
 
 ---
 
@@ -105,8 +105,8 @@ webhook.add_file(file=bytes_, filename="img.png")
 
 Extensions are discovered from two sources (external overrides built-in):
 
-1. **Built-in** — `discord_rss_bot/extensions/*.py` (this dir)
-2. **External** — `EXTENSIONS_DIR` env var, default `extensions/` relative to CWD
+1. **Built-in** - `discord_rss_bot/extensions/*.py` (this dir)
+2. **External** - `EXTENSIONS_DIR` env var, default `extensions/` relative to CWD
 
 Every `.py` (except `__init__`) is imported. Concrete `FeedExtension` subclasses with a non-empty `name` go into a global `registry: dict[str, type[FeedExtension]]`. Duplicate names log a warning; last one wins.
 

@@ -1413,7 +1413,7 @@ def test_hentaigasm_main_feed_jwplayer_extraction() -> None:
             assert "file:" not in raw_content
             assert "player_01" in raw_content  # non-script div survives
 
-            # Auto-enable is URL-based — the test feed URL (127.0.0.1) doesn't
+            # Auto-enable is URL-based - the test feed URL (127.0.0.1) doesn't
             # match "hentaigasm\.com", so we manually enable for this test.
             set_enabled_extensions_for_feed(reader, entry.feed.url, ["jwplayer_thumbnail"])
             enabled: list[str] = get_enabled_extensions_for_feed(reader, entry.feed.url)
@@ -1485,7 +1485,7 @@ def test_jwplayer_thumbnail_wordpress_batch_fallback() -> None:
                 f"Batch WP fallback should extract file, got {result}"
             )
 
-            # Second entry from the same site uses cache — no API call.
+            # Second entry from the same site uses cache - no API call.
             entry2 = SimpleNamespace(
                 id="other-post",
                 content=[],

@@ -1,4 +1,4 @@
-"""Plugin discovery — import ``.py`` files from ``EXTENSIONS_DIR``.
+"""Plugin discovery - import ``.py`` files from ``EXTENSIONS_DIR``.
 
 All ``FeedExtension`` subclasses found in those files are collected into
 a global registry (``dict[str, type[FeedExtension]]``).
@@ -127,7 +127,7 @@ def _scan_directory(ext_dir: Path) -> None:
         for cls in classes:
             cls_name: str = cls.name or cls.__name__
             if cls_name in _registry:
-                logger.warning("Duplicate extension name %r — overwriting with %s", cls_name, filepath)
+                logger.warning("Duplicate extension name %r - overwriting with %s", cls_name, filepath)
             _registry[cls_name] = cls
 
 
@@ -166,7 +166,7 @@ def discover_plugins(*, force: bool = False) -> dict[str, type[FeedExtension]]:
         logger.info("Scanning external extensions directory: %s", ext_dir)
         _scan_directory(ext_dir)
     else:
-        logger.debug("External extensions directory is the same as built-in — skipping duplicate scan")
+        logger.debug("External extensions directory is the same as built-in - skipping duplicate scan")
 
     _discovered = True
     logger.info("Discovered %d extension plugin(s): %s", len(_registry), list(_registry.keys()))

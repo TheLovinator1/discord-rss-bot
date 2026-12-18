@@ -528,6 +528,11 @@
                                             </div>
                                         </div>
                                     </div>
+                                    {% if feed_rate_limited %}
+                                        <div class="alert alert-warning mt-3 mb-0 py-2 small" role="alert">
+                                            <strong>Rate limited:</strong> the feed server asked us to slow down, so the next update is delayed.
+                                        </div>
+                                    {% endif %}
                                 </div>
                             </div>
                         </div>

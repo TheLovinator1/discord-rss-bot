@@ -22,6 +22,13 @@ def create_search_context(query: str, reader: Reader) -> dict:
     Returns:
         dict: Context dictionary for rendering the search results.
     """
+    if not query.strip():
+        return {
+            "query": query,
+            "search_amount": {"total": 0},
+            "results": [],
+        }
+
     search_results: Iterable[EntrySearchResult] = reader.search_entries(query)
 
     results: list[dict] = []

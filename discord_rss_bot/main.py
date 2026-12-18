@@ -83,6 +83,7 @@ from discord_rss_bot.feeds import coerce_webhook_text_length_limit
 from discord_rss_bot.feeds import create_feed
 from discord_rss_bot.feeds import extract_domain
 from discord_rss_bot.feeds import feed_saves_sent_webhooks
+from discord_rss_bot.feeds import feed_was_rate_limited
 from discord_rss_bot.feeds import get_feed_delivery_mode
 from discord_rss_bot.feeds import get_feed_display_name
 from discord_rss_bot.feeds import get_feed_media_gallery_image_limit
@@ -2290,6 +2291,7 @@ async def get_feed(  # ruff:ignore[complex-structure, too-many-branches, too-man
                 "total_entries": total_entries,
                 "feed_interval": feed_interval,
                 "global_interval": global_interval,
+                "feed_rate_limited": feed_was_rate_limited(reader, feed),
                 "webhooks": webhooks,
                 "current_webhook_url": current_webhook_url,
                 "current_webhook_name": current_webhook_name,
@@ -2359,6 +2361,7 @@ async def get_feed(  # ruff:ignore[complex-structure, too-many-branches, too-man
         "total_entries": total_entries,
         "feed_interval": feed_interval,
         "global_interval": global_interval,
+        "feed_rate_limited": feed_was_rate_limited(reader, feed),
         "webhooks": webhooks,
         "current_webhook_url": current_webhook_url,
         "current_webhook_name": current_webhook_name,
@@ -2738,10 +2741,17 @@ def make_context_index(request: Request, message: str = "", reader: Reader | Non
     feed_list: list[dict[str, JSON | Feed | str]] = []
     broken_feeds: list[Feed] = []
     feeds_without_attached_webhook: list[Feed] = []
+    broken_feed_count: int = 0
+    rate_limited_feed_urls: set[str] = set()
 
     # Get all feeds and organize them
     feeds: Iterable[Feed] = effective_reader.get_feeds()
     for feed in feeds:
+        if feed.last_exception and feed.updates_enabled:
+            broken_feed_count += 1
+        if feed.updates_enabled and feed_was_rate_limited(effective_reader, feed):
+            rate_limited_feed_urls.add(feed.url)
+
         webhook: str = str(effective_reader.get_tag(feed.url, "webhook", ""))
         if not webhook:
             broken_feeds.append(feed)
@@ -2758,6 +2768,8 @@ def make_context_index(request: Request, message: str = "", reader: Reader | Non
         "reader": effective_reader,
         "feeds": feed_list,
         "feed_count": effective_reader.get_feed_counts(),
+        "broken_feed_count": broken_feed_count,
+        "rate_limited_feed_urls": rate_limited_feed_urls,
         "entry_count": effective_reader.get_entry_counts(),
         "webhooks": hooks,
         "broken_feeds": broken_feeds,

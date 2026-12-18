@@ -294,6 +294,173 @@ def test_get() -> None:
     assert response.status_code == 200, f"/whitelist failed: {response.text}"
 
 
+def test_dashboard_hides_errors_for_paused_feeds() -> None:
+    """Paused feeds should not display errors or count as broken on the dashboard."""
+    active_feed = SimpleNamespace(
+        url="https://example.com/active.xml",
+        title="Active Feed",
+        authors_str="",
+        updates_enabled=True,
+        last_exception=SimpleNamespace(value_str="Active feed failed"),
+    )
+    paused_feed = SimpleNamespace(
+        url="https://example.com/paused.xml",
+        title="Paused Feed",
+        authors_str="",
+        updates_enabled=False,
+        last_exception=SimpleNamespace(value_str="Paused feed failed"),
+    )
+
+    stub_reader = MagicMock()
+    stub_reader.get_feeds.return_value = [active_feed, paused_feed]
+
+    def get_tag(resource: str | tuple[()], key: str, default: TestTagValue = None) -> TestTagValue:
+        if resource == () and key == "webhooks":
+            return [{"name": webhook_name, "url": webhook_url}]
+        if isinstance(resource, str) and key == "webhook":
+            return webhook_url
+        return default
+
+    stub_reader.get_tag.side_effect = get_tag
+    stub_reader.get_feed_counts.return_value = SimpleNamespace(total=2, broken=2, updates_enabled=1)
+    stub_reader.get_entry_counts.return_value = SimpleNamespace(total=0, averages=(0, 0, 0))
+    app.dependency_overrides[get_reader_dependency] = lambda: stub_reader
+
+    try:
+        response: Response = client.get(url="/")
+    finally:
+        app.dependency_overrides = {}
+
+    assert response.status_code == 200
+    assert "Active feed failed" in response.text
+    assert "Paused feed failed" not in response.text
+    assert "Example (2)" in response.text
+    assert "1 broken" in response.text
+    assert "2 broken" not in response.text
+
+
+def test_dashboard_hides_domain_feed_count_when_only_one_feed() -> None:
+    """A domain group with one feed should not display a redundant count."""
+    feed = SimpleNamespace(
+        url="https://store.steampowered.com/feeds/news.xml",
+        title="Steam Feed",
+        authors_str="",
+        updates_enabled=True,
+        last_exception=None,
+    )
+    stub_reader = MagicMock()
+    stub_reader.get_feeds.return_value = [feed]
+    stub_reader.get_tag.side_effect = lambda resource, key, default=None: (
+        [{"name": webhook_name, "url": webhook_url}]
+        if resource == () and key == "webhooks"
+        else webhook_url
+        if isinstance(resource, str) and key == "webhook"
+        else default
+    )
+    stub_reader.get_feed_counts.return_value = SimpleNamespace(total=1, broken=0, updates_enabled=1)
+    stub_reader.get_entry_counts.return_value = SimpleNamespace(total=0, averages=(0, 0, 0))
+    app.dependency_overrides[get_reader_dependency] = lambda: stub_reader
+
+    try:
+        response: Response = client.get(url="/")
+    finally:
+        app.dependency_overrides = {}
+
+    assert response.status_code == 200
+    assert "Steampowered" in response.text
+    assert "Steampowered (1)" not in response.text
+
+
+def test_dashboard_warns_about_rate_limited_feeds() -> None:
+    """Rate-limited feeds should show a delayed update warning on the dashboard."""
+    rate_limited_feed = SimpleNamespace(
+        url="https://example.com/limited.xml",
+        title="Limited Feed",
+        authors_str="",
+        updates_enabled=True,
+        last_exception=None,
+        update_history=[SimpleNamespace(metadata=SimpleNamespace(rate_limited=True))],
+    )
+    stub_reader = MagicMock()
+    stub_reader.get_feeds.return_value = [rate_limited_feed]
+    stub_reader.get_tag.side_effect = lambda resource, key, default=None: (
+        [{"name": webhook_name, "url": webhook_url}]
+        if resource == () and key == "webhooks"
+        else webhook_url
+        if isinstance(resource, str) and key == "webhook"
+        else default
+    )
+    stub_reader.get_feed_counts.return_value = SimpleNamespace(total=1, broken=0, updates_enabled=1)
+    stub_reader.get_entry_counts.return_value = SimpleNamespace(total=0, averages=(0, 0, 0))
+    app.dependency_overrides[get_reader_dependency] = lambda: stub_reader
+
+    try:
+        response: Response = client.get(url="/")
+    finally:
+        app.dependency_overrides = {}
+
+    assert response.status_code == 200
+    assert "Rate limited" in response.text
+
+
+def test_feed_page_warns_about_rate_limited_feeds() -> None:
+    """The feed page should explain that rate limiting delayed the next update."""
+
+    @dataclass(slots=True)
+    class DummyFeed:
+        url: str
+        title: str
+        updates_enabled: bool = True
+        last_exception: None = None
+        added: None = None
+        last_updated: None = None
+        last_retrieved: None = None
+        update_after: None = None
+        update_history: list[SimpleNamespace] = field(
+            default_factory=lambda: [SimpleNamespace(metadata=SimpleNamespace(rate_limited=True))],
+        )
+
+    class StubReader:
+        def __init__(self) -> None:
+            self.feed = DummyFeed(url="https://example.com/limited.xml", title="Limited Feed")
+
+        def get_feed(self, feed_url: str) -> DummyFeed:
+            assert feed_url == self.feed.url
+            return self.feed
+
+        def get_tag(self, _resource: str | DummyFeed, key: str, default: TestTagValue = None) -> TestTagValue:
+            return {
+                "webhooks": [],
+                "delivery_mode": "embed",
+                "screenshot_layout": "desktop",
+                "media_gallery_image_limit": 0,
+                "webhook_text_length_limit": 4000,
+                "save_sent_webhooks": True,
+            }.get(key, default)
+
+        def get_entry_counts(self, **_kwargs: TestKwargValue) -> SimpleNamespace:
+            return SimpleNamespace(total=0)
+
+        def get_entries(self, **_kwargs: TestKwargValue) -> list[Entry]:
+            return []
+
+        def get_feed_counts(self, **_kwargs: TestKwargValue) -> SimpleNamespace:
+            return SimpleNamespace()
+
+    stub = StubReader()
+    app.dependency_overrides[get_reader_dependency] = lambda: stub
+
+    try:
+        with patch("discord_rss_bot.main.create_html_for_feed", return_value=""):
+            response: Response = client.get(url="/feed", params={"feed_url": stub.feed.url})
+
+        assert response.status_code == 200, f"/feed failed: {response.text}"
+        assert "Rate limited" in response.text
+        assert "next update is delayed" in response.text
+    finally:
+        app.dependency_overrides = {}
+
+
 def test_feed_page_shows_steam_thumbnail_hint_for_steam_feeds() -> None:
     @dataclass(slots=True)
     class DummyFeed:
@@ -3083,7 +3250,7 @@ def test_post_embed_allows_clearing_description() -> None:
                 url="/embed",
                 data={
                     "feed_url": feed_url,
-                    # User clears the description — submits empty string.
+                    # User clears the description - submits empty string.
                     "description": "",
                     # All other fields re-submit their stored values
                     # (as the form template would pre-fill them).

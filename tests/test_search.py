@@ -51,3 +51,17 @@ def test_create_search_context() -> None:
 
         # Close the reader, so we can delete the directory.
         reader.close()
+
+
+def test_create_search_context_empty_query() -> None:
+    """An empty or whitespace query should return no results instead of raising."""
+    with tempfile.TemporaryDirectory() as temp_dir:
+        reader: Reader = make_reader(url=str(Path(temp_dir, "test_db.sqlite")))
+        try:
+            for query in ("", "   "):
+                context: dict = create_search_context(query, reader=reader)
+                assert context["query"] == query
+                assert context["search_amount"]["total"] == 0
+                assert context["results"] == []
+        finally:
+            reader.close()

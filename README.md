@@ -67,7 +67,7 @@ or [install directly on your computer](#install-directly-on-your-computer).
 
 The bot can commit every configuration change (adding/removing feeds, webhook
 changes, blacklist/whitelist updates) to a separate private Git repository so
-you get a full, auditable history of state changes — similar to `etckeeper`.
+you get a full, auditable history of state changes - similar to `etckeeper`.
 
 ### Configuration
 

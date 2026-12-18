@@ -407,7 +407,7 @@ def get_cached_feed_display_title(feed: Feed, reader: Reader) -> str:
 
     For Steam feeds, uses the cached game name when available, otherwise the
     feed's own title.  Unlike :func:`get_feed_display_title`, this never
-    performs network requests or writes to the reader — it only reads the
+    performs network requests or writes to the reader - it only reads the
     cache.  Meant for read-only render paths (e.g. web UI pages) that must not
     block on the Steam Store API.
 
@@ -436,7 +436,7 @@ def get_cached_feed_display_title(feed: Feed, reader: Reader) -> str:
 def _try_read_icon_file(app_id: str) -> WebhookFile | None:
     """Read a Steam game icon from disk, returning a ``WebhookFile`` or ``None``.
 
-    Does not catch exceptions — the caller handles them.
+    Does not catch exceptions - the caller handles them.
 
     Returns:
         A ``WebhookFile`` with the icon content, or ``None`` if no icon

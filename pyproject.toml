@@ -7,7 +7,7 @@ requires-python = ">=3.12"
 dependencies = [
     "apscheduler>=3.11.0",
     "fastapi",
-    "feedparser @ https://github.com/kurtmckee/feedparser/archive/a22c5521cbb109871f1a2318948581901bd47e26.tar.gz",
+    "feedparser",
     "httpx2",
     "jinja2",
     "lxml",

@@ -34,7 +34,7 @@ def auto_enable_extensions_for_feed(reader: Reader, feed_url: str) -> list[str]:
 
     Auto-enable only runs when the extensions tag has **never** been explicitly
     set for this feed.  Once the user visits the Extensions page and saves
-    (even with an empty list), auto-enable is skipped — the user's choice
+    (even with an empty list), auto-enable is skipped - the user's choice
     is respected.
 
     This is called automatically when a feed is created, and lazily on first
@@ -140,7 +140,7 @@ def _process_extension_instance(
     extra: dict[str, str] = instance.process_entry(entry, reader)
     if not isinstance(extra, dict):
         logger.warning(
-            "Extension %r returned %s, expected dict — skipping",
+            "Extension %r returned %s, expected dict - skipping",
             instance.name,
             type(extra).__name__,
         )
@@ -148,7 +148,7 @@ def _process_extension_instance(
     for var_name, var_value in extra.items():
         if not isinstance(var_value, str):
             logger.warning(
-                "Extension %r returned non-string value for %r (%s) — coercing",
+                "Extension %r returned non-string value for %r (%s) - coercing",
                 instance.name,
                 var_name,
                 type(var_value).__name__,
@@ -225,7 +225,7 @@ def run_modify_webhook(
             current = instance.modify_webhook(current, entry, reader)
             if current is None:
                 logger.warning(
-                    "Extension %r returned None from modify_webhook — skipping",
+                    "Extension %r returned None from modify_webhook - skipping",
                     instance.name,
                 )
                 current = webhook

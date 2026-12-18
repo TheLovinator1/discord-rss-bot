@@ -745,7 +745,7 @@ progress {
 }
 
 .blockquote-footer::before {
-    content: "— "
+    content: "- "
 }
 
 .img-fluid {

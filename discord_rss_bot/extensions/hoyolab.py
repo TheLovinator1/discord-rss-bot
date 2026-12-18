@@ -66,7 +66,7 @@ def extract_post_id(url: str) -> str | None:
 def _try_fetch_post(post_id: str) -> JsonObject | None:
     """Attempt to fetch a Hoyolab post, returning the payload or ``None``.
 
-    Does not catch exceptions — the caller handles them.
+    Does not catch exceptions - the caller handles them.
 
     Returns:
         The post payload dict, or ``None`` on failure.
@@ -128,7 +128,7 @@ def _cached_fetch_post(post_id: str) -> JsonObject | None:
             return cached_data
         logger.debug("Cache expired for Hoyolab post %s", post_id)
 
-    # Cache miss or expired — fetch fresh data.
+    # Cache miss or expired - fetch fresh data.
     post_data: JsonObject | None = fetch_post(post_id)
     _POST_CACHE[post_id] = (post_data, now + _CACHE_TTL_SECONDS)
     return post_data
@@ -229,7 +229,7 @@ def get_channel_info_for_entry(entry: Entry, reader: Reader, *, allow_fetch: boo
 
 
 def get_cached_channel_info_for_entry(entry: Entry, reader: Reader) -> tuple[str, str]:
-    """Read-only variant of ``get_channel_info_for_entry`` — never hits the network.
+    """Read-only variant of ``get_channel_info_for_entry`` - never hits the network.
 
     Returns:
         A ``(channel_id, channel_name)`` tuple, empty strings if not yet cached.

@@ -14,10 +14,10 @@
                 {{ feed_count.total }} feed{{'s' if feed_count.total > 1 else "" }}
                 <!-- How many broken feeds -->
                 <!-- Make broken feed text red if true. -->
-                {% if feed_count.broken %}
-                    - <span class="text-danger">{{ feed_count.broken }} broken</span>
+                {% if broken_feed_count %}
+                    - <span class="text-danger">{{ broken_feed_count }} broken</span>
                 {% else %}
-                    - {{ feed_count.broken }} broken
+                    - {{ broken_feed_count }} broken
                 {% endif %}
                 <!-- How many enabled feeds -->
                 <!-- Make amount of enabled feeds yellow if some are disabled. -->
@@ -66,7 +66,9 @@
                         {% for domain, domain_feeds in domains.items() %}
                             <div class="card bg-dark border border-dark mb-2">
                                 <div class="card-header">
-                                    <h3 class="h6 mb-0 text-white-50">{{ domain }} ({{ domain_feeds|length }})</h3>
+                                    <h3 class="h6 mb-0 text-white-50">
+                                        {{ domain }}{% if domain_feeds|length > 1 %} ({{ domain_feeds|length }}){% endif %}
+                                    </h3>
                                 </div>
                                 <div class="card-body p-2">
                                     <ul class="list-group list-unstyled mb-0">
@@ -75,7 +77,8 @@
                                                 <a class="text-muted"
                                                    href="/feed?feed_url={{ feed.url|encode_url }}">{{ feed | feed_display_name(reader) }}</a>
                                                 {% if not feed.updates_enabled %}<span class="text-warning">Disabled</span>{% endif %}
-                                                {% if feed.last_exception %}<span class="text-danger">({{ feed.last_exception.value_str }})</span>{% endif %}
+                                                {% if feed.updates_enabled and feed.url in rate_limited_feed_urls %}<span class="text-warning">Rate limited - next update delayed</span>{% endif %}
+                                                {% if feed.last_exception and feed.updates_enabled %}<span class="text-danger">({{ feed.last_exception.value_str }})</span>{% endif %}
                                             </li>
                                         {% endfor %}
                                     </ul>

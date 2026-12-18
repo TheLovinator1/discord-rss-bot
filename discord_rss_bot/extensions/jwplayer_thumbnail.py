@@ -47,10 +47,10 @@ _FILE_PATTERN: re.Pattern[str] = re.compile(
     re.IGNORECASE,
 )
 
-#: Shared HTTP client — pooled connections, no TLS handshake per call.
+#: Shared HTTP client - pooled connections, no TLS handshake per call.
 _HTTP_CLIENT: httpx2.Client | None = None
 
-#: Cache of ``{slug: post_data}`` — populated by the first entry
+#: Cache of ``{slug: post_data}`` - populated by the first entry
 #: that needs it, then reused for all subsequent entries from the same site.
 #: Each post_data dict contains ``content``, ``excerpt``, and ``title`` keys.
 _SLUG_CACHE: dict[str, dict[str, dict[str, str]]] = {}
@@ -157,7 +157,7 @@ def _get_rendered_for_slug(slug: str, base_url: str) -> str | None:
 
     The first call for a given *base_url* triggers a **single** batch
     request (``?per_page=100``) that caches all recent posts. Every
-    subsequent call for the same site is a dict lookup — zero network.
+    subsequent call for the same site is a dict lookup - zero network.
 
     Args:
         slug: The post slug to look up.
@@ -179,7 +179,7 @@ def _get_post_data_for_slug(slug: str, base_url: str) -> dict[str, str] | None:
 
     The first call for a given *base_url* triggers a **single** batch
     request (``?per_page=100``) that caches all recent posts. Every
-    subsequent call for the same site is a dict lookup — zero network.
+    subsequent call for the same site is a dict lookup - zero network.
 
     Args:
         slug: The post slug to look up.
@@ -206,7 +206,7 @@ class JWPlayerThumbnailExtension(FeedExtension):
     """Extract the ``image`` URL from a JWPlayer ``setup()`` call.
 
     Uses a single batch WordPress API request per site to fetch all
-    recent post content, then looks up entries by slug — zero API
+    recent post content, then looks up entries by slug - zero API
     calls per entry.
     """
 

@@ -14,6 +14,13 @@ body {
     color: #acabab;
 }
 
+.navbar-search {
+    flex: 0 1 14rem;
+    width: 14rem;
+    max-width: 100%;
+    min-width: 0;
+}
+
 .interval-input {
     max-width: 120px;
     width: 100px;

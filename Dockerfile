@@ -12,7 +12,7 @@ COPY --chown=botuser:botuser discord_rss_bot/ /home/botuser/discord-rss-bot/disc
 EXPOSE 5000
 VOLUME ["/home/botuser/.local/share/discord_rss_bot/"]
 
-# Extensions directory — bind-mount your own plugins here.
+# Extensions directory - bind-mount your own plugins here.
 ENV EXTENSIONS_DIR=/home/botuser/extensions
 
 HEALTHCHECK --interval=10m --timeout=5s CMD ["uv", "run", "./discord_rss_bot/healthcheck.py"]

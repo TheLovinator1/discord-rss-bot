@@ -1225,7 +1225,7 @@ def test_send_entry_to_discord_youtube_feed(
     mock_entry.feed.url = "https://www.youtube.com/feeds/videos.xml?channel_id=123456"
     mock_entry.feed_url = "https://www.youtube.com/feeds/videos.xml?channel_id=123456"
 
-    # Mock the tags — with no delivery_mode tag and should_send_embed=True,
+    # Mock the tags - with no delivery_mode tag and should_send_embed=True,
     # the entry delivery mode will be "embed", which calls create_embed_webhook.
     mock_reader.get_tag.side_effect = lambda feed, tag, default=None: {  # ruff:ignore[unused-lambda-parameter]
         "webhook": "https://discord.com/api/webhooks/123/abc",
@@ -1243,7 +1243,7 @@ def test_send_entry_to_discord_youtube_feed(
     # Call the function
     send_entry_to_discord(mock_entry, mock_reader)
 
-    # Assertions — YouTube feeds now follow standard delivery mode.
+    # Assertions - YouTube feeds now follow standard delivery mode.
     # With should_send_embed=True, embed mode is used.
     mock_create_embed.assert_called_once()
     mock_discord_webhook.assert_not_called()
