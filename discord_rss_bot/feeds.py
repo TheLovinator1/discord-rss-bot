@@ -45,6 +45,7 @@ from reader import Reader
 from reader import ReaderError
 from reader import StorageError
 from reader._types import FeedFilter  # ruff:ignore[import-private-name]
+from reader._types import UpdateInfo
 from reader.types import JSON
 from reader.types import EntryUpdateStatus
 from reader.types import UpdatedFeed
@@ -176,7 +177,7 @@ def get_feed_display_name(feed: Feed, reader: Reader | None = None) -> str:
         return title or url
 
 
-def _error_text_indicates_rate_limit(error_text: object) -> bool:
+def _error_text_indicates_rate_limit(error_text: str | None) -> bool:
     """Return whether an update error message looks like rate limiting or blocking."""
     if not isinstance(error_text, str):
         return False
@@ -193,7 +194,7 @@ def _error_text_indicates_rate_limit(error_text: object) -> bool:
     return any(marker in lowered for marker in markers)
 
 
-def _update_history_was_rate_limited(update_history: object) -> bool:
+def _update_history_was_rate_limited(update_history: list[UpdateInfo] | None) -> bool:
     """Return whether the most recent update history entry was rate limited."""
     if not isinstance(update_history, list | tuple) or not update_history:
         return False
@@ -234,6 +235,112 @@ def feed_was_rate_limited(reader: Reader, feed: Feed) -> bool:
         logger.exception("Failed to check rate limit metadata for feed: %s", feed.url)
         return False
     return False
+
+
+def _get_stored_update_history(reader: Reader, feed_url: str) -> list[UpdateInfo] | None:
+    """Read a feed's update history from reader storage.
+
+    Returns:
+        list[UpdateInfo] | None: The stored update history, if available.
+    """
+    storage = getattr(reader, "_storage", None)
+    if storage is None:
+        return None
+    for feed_for_update in storage.get_feeds_for_update(FeedFilter(feed_url=feed_url)):
+        if getattr(feed_for_update, "url", None) != feed_url:
+            continue
+        history = getattr(feed_for_update, "update_history", None)
+        if isinstance(history, list) and history:
+            return cast("list[UpdateInfo]", history)
+    return None
+
+
+def _get_last_update_record(reader: Reader, feed: Feed) -> UpdateInfo | None:
+    """Return the most recent update history record for a feed.
+
+    Returns:
+        UpdateInfo | None: The last update record, if available.
+    """
+    update_history = getattr(feed, "update_history", None)
+    if isinstance(update_history, list | tuple) and update_history:
+        return cast("UpdateInfo", update_history[-1])
+
+    try:
+        stored_history = _get_stored_update_history(reader, feed.url)
+    except Exception:
+        logger.exception("Failed to get update history for feed: %s", feed.url)
+        return None
+    return cast("UpdateInfo", stored_history[-1]) if stored_history else None
+
+
+def _format_update_after_hint(hint: dt.timedelta | dt.datetime | None) -> str:
+    """Format a reader update_after hint as a short duration string.
+
+    Returns:
+        str: A formatted duration, or an empty string when no delay applies.
+    """
+    if hint is None:
+        return ""
+
+    delay: dt.timedelta = hint - dt.datetime.now(tz=dt.UTC) if isinstance(hint, dt.datetime) else hint
+    if delay < dt.timedelta(0):
+        return ""
+
+    if delay >= dt.timedelta(hours=1):
+        hours, remainder = divmod(delay, dt.timedelta(hours=1))
+        minutes = remainder // dt.timedelta(minutes=1)
+        return f"{hours}h {minutes}m" if minutes else f"{hours}h"
+    if delay >= dt.timedelta(minutes=1):
+        minutes = delay // dt.timedelta(minutes=1)
+        return f"{minutes}m"
+    return f"{round(delay.total_seconds())}s"
+
+
+def feed_next_update_reason(reader: Reader, feed: Feed, interval_minutes: int) -> str:
+    """Explain why the feed's next update is scheduled at its current time.
+
+    Returns:
+        str: A human-readable explanation of the next update timing.
+    """
+    effective_interval: int = max(interval_minutes, 1)
+    last_update = _get_last_update_record(reader, feed)
+    metadata = getattr(last_update, "metadata", None)
+    result = getattr(last_update, "result", None)
+    last_exception = getattr(feed, "last_exception", None)
+
+    update_after_hint = getattr(metadata, "update_after", None)
+    error_text = getattr(last_exception, "value_str", None) or getattr(result, "value_str", None)
+    rate_limited: bool = bool(getattr(metadata, "rate_limited", False)) or _error_text_indicates_rate_limit(error_text)
+    hint_duration: str = _format_update_after_hint(update_after_hint)
+
+    if rate_limited:
+        if hint_duration:
+            return (
+                f"Rate limited by server (Retry-After: {hint_duration}); "
+                f"configured interval is {effective_interval} min."
+            )
+        return f"Rate limited by server; configured interval is {effective_interval} min."
+
+    if update_after_hint is not None:
+        delay = hint_duration or "a server-provided delay"
+        return (
+            f"HTTP cache/retry header hint (Cache-Control/Expires/Retry-After): {delay}; "
+            f"configured interval is {effective_interval} min."
+        )
+
+    if error_text is not None:
+        return f"Last update failed; reader retry backoff applies (configured interval is {effective_interval} min)."
+
+    last_updated = getattr(feed, "last_updated", None)
+    if isinstance(last_updated, dt.datetime):
+        days_since_change: int = (dt.datetime.now(tz=dt.UTC) - last_updated).days
+        if days_since_change > 0:
+            return (
+                f"Reader freshness heuristic (feed unchanged for {days_since_change} days); "
+                f"configured interval is {effective_interval} min."
+            )
+
+    return f"Configured update interval ({effective_interval} min)."
 
 
 def extract_domain(url: str) -> str:  # ruff:ignore[too-many-return-statements]

@@ -82,6 +82,7 @@ from discord_rss_bot.feeds import coerce_media_gallery_image_limit
 from discord_rss_bot.feeds import coerce_webhook_text_length_limit
 from discord_rss_bot.feeds import create_feed
 from discord_rss_bot.feeds import extract_domain
+from discord_rss_bot.feeds import feed_next_update_reason
 from discord_rss_bot.feeds import feed_saves_sent_webhooks
 from discord_rss_bot.feeds import feed_was_rate_limited
 from discord_rss_bot.feeds import get_feed_delivery_mode
@@ -2294,6 +2295,11 @@ async def get_feed(  # ruff:ignore[complex-structure, too-many-branches, too-man
                 "feed_interval": feed_interval,
                 "global_interval": global_interval,
                 "feed_rate_limited": feed_was_rate_limited(reader, feed),
+                "feed_next_update_reason": feed_next_update_reason(
+                    reader,
+                    feed,
+                    feed_interval or global_interval,
+                ),
                 "webhooks": webhooks,
                 "current_webhook_url": current_webhook_url,
                 "current_webhook_name": current_webhook_name,
@@ -2364,6 +2370,11 @@ async def get_feed(  # ruff:ignore[complex-structure, too-many-branches, too-man
         "feed_interval": feed_interval,
         "global_interval": global_interval,
         "feed_rate_limited": feed_was_rate_limited(reader, feed),
+        "feed_next_update_reason": feed_next_update_reason(
+            reader,
+            feed,
+            feed_interval or global_interval,
+        ),
         "webhooks": webhooks,
         "current_webhook_url": current_webhook_url,
         "current_webhook_name": current_webhook_name,

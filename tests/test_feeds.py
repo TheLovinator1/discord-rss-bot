@@ -5,7 +5,9 @@ import os
 import tempfile
 from datetime import UTC
 from datetime import datetime
+from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from typing import LiteralString
 from typing import cast
@@ -1940,3 +1942,38 @@ def test_update_feeds_and_collect_modified_entries_only_returns_modified_entries
 
     assert modified_entries == [("https://example.com/feed.xml", "modified")]
     assert reader.after_entry_update_hooks == []
+
+
+def test_feed_next_update_reason_reports_http_cache_header_hint() -> None:
+    """The feed page reason should explain when Cache-Control extends the interval."""
+    feed = SimpleNamespace(
+        url="https://example.com/feed.xml",
+        last_exception=None,
+        last_updated=None,
+        update_history=[
+            SimpleNamespace(
+                metadata=SimpleNamespace(update_after=timedelta(minutes=10), rate_limited=False),
+                result=None,
+            ),
+        ],
+    )
+
+    reason: str = feeds.feed_next_update_reason(MagicMock(), cast("Feed", feed), 5)
+
+    assert "10m" in reason
+    assert "Cache-Control" in reason
+    assert "5 min" in reason
+
+
+def test_feed_next_update_reason_reports_configured_interval() -> None:
+    """Without HTTP hints or errors, the reason should be the configured interval."""
+    feed = SimpleNamespace(
+        url="https://example.com/feed.xml",
+        last_exception=None,
+        last_updated=None,
+        update_history=[],
+    )
+
+    reason: str = feeds.feed_next_update_reason(MagicMock(), cast("Feed", feed), 5)
+
+    assert reason == "Configured update interval (5 min)."

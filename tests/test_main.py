@@ -10,6 +10,7 @@ from datetime import UTC
 from datetime import datetime
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
+from typing import Any
 from typing import cast
 from unittest.mock import MagicMock
 from unittest.mock import patch
@@ -4389,14 +4390,15 @@ class TestMassNav:
         """Mass operations should be hidden when there are no feeds or webhooks."""
         reader: Reader = get_reader_dependency()
         reader.set_tag((), "webhooks", [])
-        old_has_feeds = main_module.templates.env.globals["has_feeds"]
-        old_has_webhooks = main_module.templates.env.globals["has_webhooks"]
-        main_module.templates.env.globals["has_feeds"] = lambda: False
-        main_module.templates.env.globals["has_webhooks"] = lambda: False
+        template_globals = cast("dict[str, Any]", main_module.templates.env.globals)
+        old_has_feeds = template_globals["has_feeds"]
+        old_has_webhooks = template_globals["has_webhooks"]
+        template_globals["has_feeds"] = lambda: False
+        template_globals["has_webhooks"] = lambda: False
         try:
             response: Response = client.get("/")
             assert response.status_code == 200
             assert 'href="/mass"' not in response.text
         finally:
-            main_module.templates.env.globals["has_feeds"] = old_has_feeds
-            main_module.templates.env.globals["has_webhooks"] = old_has_webhooks
+            template_globals["has_feeds"] = old_has_feeds
+            template_globals["has_webhooks"] = old_has_webhooks
