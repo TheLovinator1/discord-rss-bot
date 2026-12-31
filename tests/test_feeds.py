@@ -1977,3 +1977,45 @@ def test_feed_next_update_reason_reports_configured_interval() -> None:
     reason: str = feeds.feed_next_update_reason(MagicMock(), cast("Feed", feed), 5)
 
     assert reason == "Configured update interval (5 min)."
+
+
+@pytest.mark.parametrize("running_loop", [False, True])
+def test_chromium_check_handles_driver_failure(*, running_loop: bool) -> None:
+    """A failed Playwright driver must not break pages using the availability check."""
+    feeds.chromium_availability_error.cache_clear()
+    try:
+        with patch.object(
+            feeds,
+            "sync_playwright",
+            side_effect=Exception("Connection closed while reading from the driver"),
+        ):
+            if running_loop:
+
+                async def check() -> str | None:
+                    return feeds.chromium_availability_error()
+
+                assert "Connection closed" in asyncio.run(check())
+            else:
+                assert "Connection closed" in feeds.chromium_availability_error()
+    finally:
+        feeds.chromium_availability_error.cache_clear()
+
+
+def test_chromium_check_reports_missing_libatomic() -> None:
+    feeds.chromium_availability_error.cache_clear()
+    try:
+        with (
+            patch.object(
+                feeds,
+                "sync_playwright",
+                side_effect=Exception("Connection closed while reading from the driver"),
+            ),
+            patch.object(feeds.sys, "platform", "linux"),
+            patch.object(feeds.ctypes, "CDLL", side_effect=OSError("library missing")),
+        ):
+            error = feeds.chromium_availability_error()
+        assert error is not None
+        assert "libatomic.so.1" in error
+        assert "library missing" in error
+    finally:
+        feeds.chromium_availability_error.cache_clear()

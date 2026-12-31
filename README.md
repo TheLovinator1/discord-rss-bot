@@ -54,6 +54,7 @@ or [install directly on your computer](#install-directly-on-your-computer).
     - You can stop the bot with <kbd>Ctrl</kbd> + <kbd>c</kbd>.
 - Required for screenshot mode: install browser runtime once:
   - `uv run playwright install chromium`
+  - On Arch Linux, install the Playwright driver dependency with `sudo pacman -Syu libatomic`.
 - Bot is now running on port 3000.
 - You should run this bot behind a reverse proxy like [Caddy](https://caddyserver.com/)
   or [Nginx](https://www.nginx.com/) if you want to access it from the internet. Remember to add authentication.

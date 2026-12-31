@@ -208,7 +208,7 @@
                                                 {% endif %}
                                             {% else %}
                                                 <span class="btn btn-outline-light btn-sm rounded-0 delivery-mode-btn--disabled"
-                                                      title="Playwright Chromium is not installed. Run 'uv run playwright install chromium' to enable.">Screenshot</span>
+                                                      title="Chromium is unavailable. See the error below.">Screenshot</span>
                                             {% endif %}
                                             {% if delivery_mode != "text" %}
                                                 <form action="/use_text" method="post" class="d-inline">
@@ -223,8 +223,12 @@
                                         </div>
                                         {% if not chromium_installed %}
                                             <div class="mt-2 small text-muted">
-                                                Screenshot mode requires Chromium for Playwright.
-                                                Run <code class="text-light">uv run playwright install chromium</code> to enable it.
+                                                Screenshot mode is unavailable: {{ chromium_error }}
+                                                {% if "libatomic.so.1" in chromium_error %}
+                                                    On Arch Linux, install <code class="text-light">libatomic</code> and restart the service.
+                                                {% else %}
+                                                    Check the Playwright installation and system dependencies, then restart the service.
+                                                {% endif %}
                                             </div>
                                         {% endif %}
                                     </section>

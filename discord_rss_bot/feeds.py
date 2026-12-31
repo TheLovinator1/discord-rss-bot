@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import ctypes
 import datetime as dt
 import functools
 import hashlib
@@ -11,6 +12,7 @@ import logging
 import os
 import pprint
 import re
+import sys
 import time
 from collections.abc import Callable
 from collections.abc import MutableSequence
@@ -32,7 +34,6 @@ from httpx2 import HTTPError
 from httpx2 import Response
 from markdownify import markdownify
 from playwright.sync_api import Browser
-from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
@@ -1452,17 +1453,17 @@ def screenshot_filename_for_entry(entry: Entry, *, extension: str = "png") -> st
 
 
 @functools.lru_cache(maxsize=1)
-def is_chromium_installed() -> bool:
-    """Check if Playwright's Chromium browser is installed.
+def chromium_availability_error() -> str | None:
+    """Check if Playwright's Chromium browser is available.
 
     Uses a cached check so the browser is only probed once per process lifetime.
     Offloads to a thread when called from an active event loop (e.g. FastAPI).
 
     Returns:
-        bool: True if Chromium launched successfully, False otherwise.
+        str | None: The failure message, or None if Chromium launched successfully.
     """
 
-    def _check() -> bool:
+    def _check() -> str | None:
         try:
             with sync_playwright() as playwright:
                 browser: Browser = playwright.chromium.launch(
@@ -1470,10 +1471,17 @@ def is_chromium_installed() -> bool:
                     args=["--disable-dev-shm-usage", "--no-sandbox"],
                 )
                 browser.close()
-        except (OSError, PlaywrightError):
-            return False
+        except Exception as exc:  # Playwright can raise a plain Exception if its driver exits.
+            logger.warning("Chromium availability check failed", exc_info=True)
+            error = str(exc) or type(exc).__name__
+            if sys.platform.startswith("linux") and "Connection closed while reading from the driver" in error:
+                try:
+                    ctypes.CDLL("libatomic.so.1")
+                except OSError as library_error:
+                    error += f"; could not load libatomic.so.1: {library_error}"
+            return error
         else:
-            return True
+            return None
 
     try:
         asyncio.get_running_loop()
@@ -1481,7 +1489,7 @@ def is_chromium_installed() -> bool:
         return _check()
     else:
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-            future: concurrent.futures.Future[bool] = executor.submit(_check)
+            future: concurrent.futures.Future[str | None] = executor.submit(_check)
             return future.result()
 
 

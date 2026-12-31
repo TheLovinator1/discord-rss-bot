@@ -78,6 +78,7 @@ from discord_rss_bot.extensions.youtube import extract_youtube_video_id
 from discord_rss_bot.extensions.youtube import is_youtube_feed_url
 from discord_rss_bot.feeds import FeedUpdateError
 from discord_rss_bot.feeds import SentWebhookRecord
+from discord_rss_bot.feeds import chromium_availability_error
 from discord_rss_bot.feeds import coerce_media_gallery_image_limit
 from discord_rss_bot.feeds import coerce_webhook_text_length_limit
 from discord_rss_bot.feeds import create_feed
@@ -91,7 +92,6 @@ from discord_rss_bot.feeds import get_feed_media_gallery_image_limit
 from discord_rss_bot.feeds import get_feed_webhook_text_length_limit
 from discord_rss_bot.feeds import get_screenshot_layout
 from discord_rss_bot.feeds import get_sent_webhook_records
-from discord_rss_bot.feeds import is_chromium_installed
 from discord_rss_bot.feeds import send_entry_to_discord
 from discord_rss_bot.feeds import send_to_discord
 from discord_rss_bot.feeds import update_feed_and_collect_modified_entries
@@ -403,7 +403,11 @@ async def import_opml(
         "existing_count": sum(1 for f in feed_list if f["already_exists"]),
         "webhooks": reader.get_tag((), "webhooks", []),
     }
-    return templates.TemplateResponse(request=request, name="import_opml_preview.html", context=context)
+    return templates.TemplateResponse(
+        request=request,
+        name="import_opml_preview.html",
+        context=context,
+    )
 
 
 @app.post("/import_opml_confirm")
@@ -434,13 +438,20 @@ async def import_opml_confirm(
 
     webhook_url = _resolve_webhook_url(reader, webhook_name)
 
-    imported, updated_webhook, errors = _import_opml_feeds(reader, feed_urls, webhook_url)
+    imported, updated_webhook, errors = _import_opml_feeds(
+        reader,
+        feed_urls,
+        webhook_url,
+    )
     message = _summarize_opml_import(imported, updated_webhook, errors)
 
     logger.info("OPML import complete: %s", message)
     commit_state_change(reader, f"OPML import: {imported} feeds")
 
-    return RedirectResponse(url=f"/settings?message={urllib.parse.quote(message)}", status_code=303)
+    return RedirectResponse(
+        url=f"/settings?message={urllib.parse.quote(message)}",
+        status_code=303,
+    )
 
 
 def _resolve_webhook_url(reader: Reader, webhook_name: str | None) -> str:
@@ -498,7 +509,11 @@ def _import_opml_feeds(
     return imported, updated_webhook, errors
 
 
-def _summarize_opml_import(imported: int, updated_webhook: int, errors: list[str]) -> str:
+def _summarize_opml_import(
+    imported: int,
+    updated_webhook: int,
+    errors: list[str],
+) -> str:
     """Build a human-readable summary of an OPML import result.
 
     Args:
@@ -511,9 +526,13 @@ def _summarize_opml_import(imported: int, updated_webhook: int, errors: list[str
     """
     parts: list[str] = []
     if imported:
-        parts.append(f"Successfully imported {imported} feed{'s' if imported != 1 else ''}")
+        parts.append(
+            f"Successfully imported {imported} feed{'s' if imported != 1 else ''}",
+        )
     if updated_webhook:
-        parts.append(f"Updated webhook for {updated_webhook} existing feed{'s' if updated_webhook != 1 else ''}")
+        parts.append(
+            f"Updated webhook for {updated_webhook} existing feed{'s' if updated_webhook != 1 else ''}",
+        )
     if errors:
         parts.append(f"{len(errors)} error{'s' if len(errors) != 1 else ''}")
     return ". ".join(parts) + "."
@@ -567,11 +586,13 @@ def get_autodiscover_links(
 
         link_type = stored_link.get("type")
         title = stored_link.get("title")
-        links.append({
-            "href": href,
-            "type": link_type if isinstance(link_type, str) else None,
-            "title": title if isinstance(title, str) else None,
-        })
+        links.append(
+            {
+                "href": href,
+                "type": link_type if isinstance(link_type, str) else None,
+                "title": title if isinstance(title, str) else None,
+            },
+        )
 
     return links
 
@@ -696,7 +717,11 @@ async def post_create_feed(
     try:
         create_feed(reader, feed_url, webhook_dropdown)
     except FeedUpdateError as exception:
-        autodiscover_links = get_autodiscover_links(reader, clean_feed_url, exception.autodiscover_links)
+        autodiscover_links = get_autodiscover_links(
+            reader,
+            clean_feed_url,
+            exception.autodiscover_links,
+        )
         if not autodiscover_links:
             raise
 
@@ -717,7 +742,10 @@ async def post_create_feed(
         )
 
     commit_state_change(reader, f"Add feed {clean_feed_url}")
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.post("/attach_feed_webhook")
@@ -760,7 +788,10 @@ async def post_attach_feed_webhook(
         raise HTTPException(status_code=404, detail="Webhook not found")
 
     reader.set_tag(clean_feed_url, "webhook", webhook_url)  # pyright: ignore[reportArgumentType]
-    commit_state_change(reader, f"Attach feed {clean_feed_url} to webhook {selected_webhook_name}")
+    commit_state_change(
+        reader,
+        f"Attach feed {clean_feed_url} to webhook {selected_webhook_name}",
+    )
 
     redirect_url: str = redirect_to.strip() or f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}"
     return RedirectResponse(url=redirect_url, status_code=303)
@@ -782,7 +813,10 @@ async def post_pause_feed(
     """
     clean_feed_url: str = feed_url.strip()
     reader.disable_feed_updates(clean_feed_url)
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.post("/unpause")
@@ -801,7 +835,10 @@ async def post_unpause_feed(
     """
     clean_feed_url: str = feed_url.strip()
     reader.enable_feed_updates(clean_feed_url)
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.post("/whitelist")
@@ -849,7 +886,10 @@ async def post_set_whitelist(
 
     commit_state_change(reader, f"Update whitelist for {clean_feed_url}")
 
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.get("/whitelist", response_class=HTMLResponse)
@@ -877,10 +917,17 @@ async def get_whitelist(
         "feed_title": get_feed_display_title(feed, reader),
         "is_hoyolab_feed": is_c3kay_feed_url(feed.url),
         "known_channels": build_known_channels_list(reader, feed),
-        **build_filter_form_context("whitelist", get_filter_values_from_reader(reader, feed, "whitelist")),
+        **build_filter_form_context(
+            "whitelist",
+            get_filter_values_from_reader(reader, feed, "whitelist"),
+        ),
         **build_filter_preview_context(reader, feed, "whitelist"),
     }
-    return templates.TemplateResponse(request=request, name="whitelist.html", context=context)
+    return templates.TemplateResponse(
+        request=request,
+        name="whitelist.html",
+        context=context,
+    )
 
 
 @app.get("/whitelist_preview", response_class=HTMLResponse)
@@ -938,7 +985,12 @@ async def get_whitelist_preview(
         context={
             "request": request,
             "feed": feed,
-            **build_filter_preview_context(reader, feed, "whitelist", form_values=form_values),
+            **build_filter_preview_context(
+                reader,
+                feed,
+                "whitelist",
+                form_values=form_values,
+            ),
         },
     )
 
@@ -989,7 +1041,10 @@ async def post_set_blacklist(
     reader.set_tag(clean_feed_url, "regex_blacklist_author", regex_blacklist_author)  # pyright: ignore[reportArgumentType][call-overload]
     reader.set_tag(clean_feed_url, "blacklist_channel_id", blacklist_channel_id)  # pyright: ignore[reportArgumentType][call-overload]
     commit_state_change(reader, f"Update blacklist for {clean_feed_url}")
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.get("/blacklist", response_class=HTMLResponse)
@@ -1017,10 +1072,17 @@ async def get_blacklist(
         "feed_title": get_feed_display_title(feed, reader),
         "is_hoyolab_feed": is_c3kay_feed_url(feed.url),
         "known_channels": build_known_channels_list(reader, feed),
-        **build_filter_form_context("blacklist", get_filter_values_from_reader(reader, feed, "blacklist")),
+        **build_filter_form_context(
+            "blacklist",
+            get_filter_values_from_reader(reader, feed, "blacklist"),
+        ),
         **build_filter_preview_context(reader, feed, "blacklist"),
     }
-    return templates.TemplateResponse(request=request, name="blacklist.html", context=context)
+    return templates.TemplateResponse(
+        request=request,
+        name="blacklist.html",
+        context=context,
+    )
 
 
 @app.get("/blacklist_preview", response_class=HTMLResponse)
@@ -1078,7 +1140,12 @@ async def get_blacklist_preview(
         context={
             "request": request,
             "feed": feed,
-            **build_filter_preview_context(reader, feed, "blacklist", form_values=form_values),
+            **build_filter_preview_context(
+                reader,
+                feed,
+                "blacklist",
+                form_values=form_values,
+            ),
         },
     )
 
@@ -1100,7 +1167,10 @@ def build_known_channels_list(reader: Reader, feed: Feed) -> list[dict[str, str]
     )
 
 
-def build_filter_form_context(filter_name: str, values: dict[str, str]) -> dict[str, str]:
+def build_filter_form_context(
+    filter_name: str,
+    values: dict[str, str],
+) -> dict[str, str]:
     """Return template context keys for a filter form.
 
     Args:
@@ -1134,8 +1204,16 @@ def build_filter_preview_context(
     Returns:
         FilterPreviewContext: Preview context for template rendering.
     """
-    saved_blacklist_values: dict[str, str] = get_filter_values_from_reader(reader, feed, "blacklist")
-    saved_whitelist_values: dict[str, str] = get_filter_values_from_reader(reader, feed, "whitelist")
+    saved_blacklist_values: dict[str, str] = get_filter_values_from_reader(
+        reader,
+        feed,
+        "blacklist",
+    )
+    saved_whitelist_values: dict[str, str] = get_filter_values_from_reader(
+        reader,
+        feed,
+        "whitelist",
+    )
 
     preview_blacklist_values: dict[str, str] = saved_blacklist_values
     preview_whitelist_values: dict[str, str] = saved_whitelist_values
@@ -1149,7 +1227,9 @@ def build_filter_preview_context(
             preview_whitelist_values = coerce_filter_values("whitelist", form_values)
         helper_text = "Saved blacklist rules still apply while previewing whitelist changes."
 
-    preview_entries: list[Entry] = list(reader.get_entries(feed=feed, limit=FILTER_PREVIEW_LIMIT))
+    preview_entries: list[Entry] = list(
+        reader.get_entries(feed=feed, limit=FILTER_PREVIEW_LIMIT),
+    )
     preview_rows: list[FilterPreviewRow] = []
     preview_decisions: dict[str, EntryFilterDecision] = {}
     sent_count = 0
@@ -1189,7 +1269,10 @@ def build_filter_preview_context(
                 "published_label": published_label,
                 "status_label": "Sent" if decision.should_send else "Skipped",
                 "status_class": "success" if decision.should_send else "danger",
-                "first_image": get_first_image(summary=entry.summary, content=entry.content),
+                "first_image": get_first_image(
+                    summary=entry.summary,
+                    content=entry.content,
+                ),
             },
         )
 
@@ -1210,7 +1293,12 @@ def build_filter_preview_context(
     }
 
 
-def build_preview_field_rows(entry: Entry, decision: EntryFilterDecision, *, reader: Reader) -> list[PreviewFieldRow]:
+def build_preview_field_rows(
+    entry: Entry,
+    decision: EntryFilterDecision,
+    *,
+    reader: Reader,
+) -> list[PreviewFieldRow]:
     """Build labeled preview fields for the filter UI.
 
     Args:
@@ -1222,7 +1310,11 @@ def build_preview_field_rows(entry: Entry, decision: EntryFilterDecision, *, rea
     Returns:
         list[PreviewFieldRow]: Labeled field rows for the preview template.
     """
-    entry_fields: dict[str, str] = get_entry_fields(entry, reader=reader, allow_fetch=True)
+    entry_fields: dict[str, str] = get_entry_fields(
+        entry,
+        reader=reader,
+        allow_fetch=True,
+    )
     field_rows: list[PreviewFieldRow] = []
 
     for field_name in ("title", "author", "summary", "content", "channel_id"):
@@ -1238,7 +1330,10 @@ def build_preview_field_rows(entry: Entry, decision: EntryFilterDecision, *, rea
         field_rows.append(
             {
                 "label": PREVIEW_FIELD_LABELS[field_name],
-                "value_html": format_preview_field_value(entry_fields[field_name], matches),
+                "value_html": format_preview_field_value(
+                    entry_fields[field_name],
+                    matches,
+                ),
                 "badges": badges,
             },
         )
@@ -1265,8 +1360,15 @@ def format_preview_field_value(
     if not normalized_value:
         return "No value"
 
-    highlighted_span, highlight_class = get_preview_highlight_span(normalized_value, matches)
-    clipped_value, clipped_span = clip_preview_value(normalized_value, highlighted_span, max_length)
+    highlighted_span, highlight_class = get_preview_highlight_span(
+        normalized_value,
+        matches,
+    )
+    clipped_value, clipped_span = clip_preview_value(
+        normalized_value,
+        highlighted_span,
+        max_length,
+    )
 
     if clipped_span is None or highlight_class is None:
         return escape(clipped_value)
@@ -1384,7 +1486,9 @@ def split_regex_patterns(pattern: str) -> list[str]:
         if not stripped_line:
             continue
         if "," in stripped_line:
-            regex_patterns.extend([part.strip() for part in stripped_line.split(",") if part.strip()])
+            regex_patterns.extend(
+                [part.strip() for part in stripped_line.split(",") if part.strip()],
+            )
         else:
             regex_patterns.append(stripped_line)
     return regex_patterns
@@ -1454,8 +1558,16 @@ async def post_set_custom(
     our_custom_message = typing.cast("JSON", our_custom_message)
 
     # Store raw values; blank/invalid values are ignored when building the Discord payload.
-    reader.set_tag(feed_url, "message_username", typing.cast("JSON", message_username.strip()))
-    reader.set_tag(feed_url, "message_avatar_url", typing.cast("JSON", message_avatar_url.strip()))
+    reader.set_tag(
+        feed_url,
+        "message_username",
+        typing.cast("JSON", message_username.strip()),
+    )
+    reader.set_tag(
+        feed_url,
+        "message_avatar_url",
+        typing.cast("JSON", message_avatar_url.strip()),
+    )
 
     clean_feed_url: str = feed_url.strip()
     feed: Feed = reader.get_feed(clean_feed_url)
@@ -1465,7 +1577,10 @@ async def post_set_custom(
         reader.set_tag(feed_url, "custom_message", our_custom_message)
 
     commit_state_change(reader, f"Update custom message for {clean_feed_url}")
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.get("/custom", response_class=HTMLResponse)
@@ -1490,7 +1605,10 @@ async def get_custom(
     # Collect extension variable names for the template.
     ext_registry: dict[str, type] = get_extension_registry()
     enabled_ext_names: list[str] = get_enabled_extensions(reader, feed.url)
-    extension_variables: list[str] = FeedExtensionABC.get_enabled_variables(ext_registry, enabled_ext_names)
+    extension_variables: list[str] = FeedExtensionABC.get_enabled_variables(
+        ext_registry,
+        enabled_ext_names,
+    )
 
     # Try to resolve extension values from the first entry.
     extension_values: dict[str, str] = {}
@@ -1523,7 +1641,11 @@ async def get_custom(
         "first_image": first_image,
     }
 
-    return templates.TemplateResponse(request=request, name="custom.html", context=context)
+    return templates.TemplateResponse(
+        request=request,
+        name="custom.html",
+        context=context,
+    )
 
 
 @app.get("/embed", response_class=HTMLResponse)
@@ -1550,7 +1672,10 @@ async def get_embed_page(
     # Collect extension variables so the template can list them.
     ext_registry: dict[str, type] = get_extension_registry()
     enabled_ext_names: list[str] = get_enabled_extensions(reader, feed.url)
-    extension_variables: list[str] = FeedExtensionABC.get_enabled_variables(ext_registry, enabled_ext_names)
+    extension_variables: list[str] = FeedExtensionABC.get_enabled_variables(
+        ext_registry,
+        enabled_ext_names,
+    )
 
     # Try to resolve extension values from the first entry.
     extension_values: dict[str, str] = {}
@@ -1596,7 +1721,11 @@ async def get_embed_page(
     if custom_embed := get_embed(reader, feed):
         context["custom_embed"] = custom_embed
 
-    return templates.TemplateResponse(request=request, name="embed.html", context=context)
+    return templates.TemplateResponse(
+        request=request,
+        name="embed.html",
+        context=context,
+    )
 
 
 @app.post("/embed", response_class=HTMLResponse)
@@ -1670,7 +1799,11 @@ async def post_embed(  # ruff:ignore[complex-structure, too-many-branches]
         custom_embed.username = username
 
     # Handle the steam thumbnail toggle (checkbox: "true" when checked, "" when unchecked).
-    new_steam_icon_toggle: bool = show_steam_game_icon_in_thumbnail.strip().lower() in {"true", "on", "1"}
+    new_steam_icon_toggle: bool = show_steam_game_icon_in_thumbnail.strip().lower() in {
+        "true",
+        "on",
+        "1",
+    }
     if new_steam_icon_toggle != custom_embed.show_steam_game_icon_in_thumbnail:
         custom_embed.show_steam_game_icon_in_thumbnail = new_steam_icon_toggle
 
@@ -1678,7 +1811,10 @@ async def post_embed(  # ruff:ignore[complex-structure, too-many-branches]
     save_embed(reader, feed, custom_embed)
 
     commit_state_change(reader, f"Update embed settings for {clean_feed_url}")
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.get("/extensions", response_class=HTMLResponse)
@@ -1711,7 +1847,11 @@ async def get_extensions(
         "enabled_extensions": enabled,
         "extensions_dir": extensions_dir,
     }
-    return templates.TemplateResponse(request=request, name="extensions.html", context=context)
+    return templates.TemplateResponse(
+        request=request,
+        name="extensions.html",
+        context=context,
+    )
 
 
 @app.post("/extensions")
@@ -1735,7 +1875,10 @@ async def post_extensions(
     clean_feed_url: str = feed_url.strip()
     set_enabled_extensions(reader, clean_feed_url, enabled_extensions)
     commit_state_change(reader, f"Update extensions for {clean_feed_url}")
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.post("/use_embed")
@@ -1756,7 +1899,10 @@ async def post_use_embed(
     reader.set_tag(clean_feed_url, "delivery_mode", "embed")  # pyright: ignore[reportArgumentType]
     reader.set_tag(clean_feed_url, "should_send_embed", True)  # pyright: ignore[reportArgumentType]
     commit_state_change(reader, f"Enable embed mode for {clean_feed_url}")
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.post("/use_text")
@@ -1777,7 +1923,10 @@ async def post_use_text(
     reader.set_tag(clean_feed_url, "delivery_mode", "text")  # pyright: ignore[reportArgumentType]
     reader.set_tag(clean_feed_url, "should_send_embed", False)  # pyright: ignore[reportArgumentType]
     commit_state_change(reader, f"Disable embed mode for {clean_feed_url}")
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.post("/use_screenshot")
@@ -1799,7 +1948,10 @@ async def post_use_screenshot(
     reader.set_tag(clean_feed_url, "screenshot_layout", "desktop")  # pyright: ignore[reportArgumentType]
     reader.set_tag(clean_feed_url, "should_send_embed", False)  # pyright: ignore[reportArgumentType]
     commit_state_change(reader, f"Enable screenshot mode for {clean_feed_url}")
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.post("/use_screenshot_mobile")
@@ -1821,7 +1973,10 @@ async def post_use_screenshot_mobile(
     reader.set_tag(clean_feed_url, "screenshot_layout", "mobile")  # pyright: ignore[reportArgumentType]
     reader.set_tag(clean_feed_url, "should_send_embed", False)  # pyright: ignore[reportArgumentType]
     commit_state_change(reader, f"Enable screenshot mobile layout for {clean_feed_url}")
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.post("/use_screenshot_desktop")
@@ -1842,8 +1997,14 @@ async def post_use_screenshot_desktop(
     reader.set_tag(clean_feed_url, "delivery_mode", "screenshot")  # pyright: ignore[reportArgumentType]
     reader.set_tag(clean_feed_url, "screenshot_layout", "desktop")  # pyright: ignore[reportArgumentType]
     reader.set_tag(clean_feed_url, "should_send_embed", False)  # pyright: ignore[reportArgumentType]
-    commit_state_change(reader, f"Enable screenshot desktop layout for {clean_feed_url}")
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    commit_state_change(
+        reader,
+        f"Enable screenshot desktop layout for {clean_feed_url}",
+    )
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.post("/set_feed_save_sent_webhooks")
@@ -1871,7 +2032,10 @@ async def post_set_feed_save_sent_webhooks(
     reader.set_tag(clean_feed_url, "save_sent_webhooks", should_save)  # pyright: ignore[reportArgumentType]
     action: str = "Enable" if should_save else "Disable"
     commit_state_change(reader, f"{action} sent webhook storage for {clean_feed_url}")
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.post("/set_feed_media_gallery_image_limit")
@@ -1902,8 +2066,14 @@ async def post_set_feed_media_gallery_image_limit(
         "media_gallery_image_limit",
         clean_image_limit_json,
     )
-    commit_state_change(reader, f"Set media gallery image limit to {clean_image_limit} for {clean_feed_url}")
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    commit_state_change(
+        reader,
+        f"Set media gallery image limit to {clean_image_limit} for {clean_feed_url}",
+    )
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.post("/set_feed_webhook_text_length_limit")
@@ -1934,8 +2104,14 @@ async def post_set_feed_webhook_text_length_limit(
         "webhook_text_length_limit",
         clean_text_length_limit_json,
     )
-    commit_state_change(reader, f"Set webhook text length limit to {clean_text_length_limit} for {clean_feed_url}")
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    commit_state_change(
+        reader,
+        f"Set webhook text length limit to {clean_text_length_limit} for {clean_feed_url}",
+    )
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.post("/set_update_interval")
@@ -1962,25 +2138,37 @@ async def post_set_update_interval(
     if interval_minutes is None:
         try:
             reader.delete_tag(clean_feed_url, ".reader.update")
-            commit_state_change(reader, f"Reset update interval to default for {clean_feed_url}")
+            commit_state_change(
+                reader,
+                f"Reset update interval to default for {clean_feed_url}",
+            )
         except TagNotFoundError:
             pass
     else:
         # Validate interval (minimum 1 minute, no maximum)
         interval_minutes = max(interval_minutes, 1)
         reader.set_tag(clean_feed_url, ".reader.update", {"interval": interval_minutes})  # pyright: ignore[reportArgumentType]
-        commit_state_change(reader, f"Set update interval to {interval_minutes} minutes for {clean_feed_url}")
+        commit_state_change(
+            reader,
+            f"Set update interval to {interval_minutes} minutes for {clean_feed_url}",
+        )
 
     # Update the feed immediately to recalculate update_after with the new interval
     try:
         reader.update_feed(clean_feed_url)
         logger.info("Updated feed after interval change: %s", clean_feed_url)
     except Exception:
-        logger.exception("Failed to update feed after interval change: %s", clean_feed_url)
+        logger.exception(
+            "Failed to update feed after interval change: %s",
+            clean_feed_url,
+        )
 
     if redirect_to:
         return RedirectResponse(url=redirect_to, status_code=303)
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.post("/change_feed_url")
@@ -2009,32 +2197,56 @@ async def post_change_feed_url(
         raise HTTPException(status_code=400, detail="Feed URLs cannot be empty")
 
     if clean_old_feed_url == clean_new_feed_url:
-        return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_old_feed_url)}", status_code=303)
+        return RedirectResponse(
+            url=f"/feed?feed_url={urllib.parse.quote(clean_old_feed_url)}",
+            status_code=303,
+        )
 
     try:
         reader.change_feed_url(clean_old_feed_url, clean_new_feed_url)
     except FeedNotFoundError as e:
-        raise HTTPException(status_code=404, detail=f"Feed not found: {clean_old_feed_url}") from e
+        raise HTTPException(
+            status_code=404,
+            detail=f"Feed not found: {clean_old_feed_url}",
+        ) from e
     except FeedExistsError as e:
-        raise HTTPException(status_code=409, detail=f"Feed already exists: {clean_new_feed_url}") from e
+        raise HTTPException(
+            status_code=409,
+            detail=f"Feed already exists: {clean_new_feed_url}",
+        ) from e
     except ReaderError as e:
-        raise HTTPException(status_code=400, detail=f"Failed to change feed URL: {e}") from e
+        raise HTTPException(
+            status_code=400,
+            detail=f"Failed to change feed URL: {e}",
+        ) from e
 
     # Update the feed with the new URL so we can discover what entries it returns.
     # Then mark all unread entries as read so the scheduler doesn't resend them.
     try:
         reader.update_feed(clean_new_feed_url)
     except Exception:
-        logger.exception("Failed to update feed after URL change: %s", clean_new_feed_url)
+        logger.exception(
+            "Failed to update feed after URL change: %s",
+            clean_new_feed_url,
+        )
 
     for entry in reader.get_entries(feed=clean_new_feed_url, read=False):
         try:
             reader.set_entry_read(entry, True)
         except Exception:
-            logger.exception("Failed to mark entry as read after URL change: %s", entry.id)
+            logger.exception(
+                "Failed to mark entry as read after URL change: %s",
+                entry.id,
+            )
 
-    commit_state_change(reader, f"Change feed URL from {clean_old_feed_url} to {clean_new_feed_url}")
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_new_feed_url)}", status_code=303)
+    commit_state_change(
+        reader,
+        f"Change feed URL from {clean_old_feed_url} to {clean_new_feed_url}",
+    )
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_new_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.post("/reset_update_interval")
@@ -2057,7 +2269,10 @@ async def post_reset_update_interval(
 
     try:
         reader.delete_tag(clean_feed_url, ".reader.update")
-        commit_state_change(reader, f"Reset update interval to default for {clean_feed_url}")
+        commit_state_change(
+            reader,
+            f"Reset update interval to default for {clean_feed_url}",
+        )
     except TagNotFoundError:
         # Tag doesn't exist, which is fine
         pass
@@ -2067,11 +2282,17 @@ async def post_reset_update_interval(
         reader.update_feed(clean_feed_url)
         logger.info("Updated feed after interval reset: %s", clean_feed_url)
     except Exception:
-        logger.exception("Failed to update feed after interval reset: %s", clean_feed_url)
+        logger.exception(
+            "Failed to update feed after interval reset: %s",
+            clean_feed_url,
+        )
 
     if redirect_to:
         return RedirectResponse(url=redirect_to, status_code=303)
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}", status_code=303)
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(clean_feed_url)}",
+        status_code=303,
+    )
 
 
 def _refresh_feed_schedules(reader: Reader, feed_urls: list[str]) -> None:
@@ -2081,7 +2302,10 @@ def _refresh_feed_schedules(reader: Reader, feed_urls: list[str]) -> None:
             reader.update_feed(feed_url)
             logger.info("Updated feed after interval change: %s", feed_url)
         except Exception:
-            logger.exception("Failed to update feed after interval change: %s", feed_url)
+            logger.exception(
+                "Failed to update feed after interval change: %s",
+                feed_url,
+            )
 
 
 @app.post("/set_global_update_interval")
@@ -2104,7 +2328,10 @@ async def post_set_global_update_interval(
     interval_minutes = max(interval_minutes, 1)
 
     reader.set_tag((), ".reader.update", {"interval": interval_minutes})  # pyright: ignore[reportArgumentType]
-    commit_state_change(reader, f"Set global update interval to {interval_minutes} minutes")
+    commit_state_change(
+        reader,
+        f"Set global update interval to {interval_minutes} minutes",
+    )
 
     # Existing feeds keep their old update_after until refreshed; recalculate it.
     feed_urls: list[str] = [feed.url for feed in reader.get_feeds()]
@@ -2178,7 +2405,10 @@ async def post_set_global_webhook_text_length_limit(
     clean_text_length_limit_json: JSON = cast("JSON", clean_text_length_limit)
 
     reader.set_tag((), "webhook_text_length_limit", clean_text_length_limit_json)  # pyright: ignore[reportArgumentType]
-    commit_state_change(reader, f"Set global webhook text length limit to {clean_text_length_limit}")
+    commit_state_change(
+        reader,
+        f"Set global webhook text length limit to {clean_text_length_limit}",
+    )
     return RedirectResponse(url="/settings", status_code=303)
 
 
@@ -2234,7 +2464,10 @@ async def get_feed(  # ruff:ignore[complex-structure, too-many-branches, too-man
     try:
         feed: Feed = reader.get_feed(clean_feed_url)
     except FeedNotFoundError as e:
-        raise HTTPException(status_code=404, detail=f"Feed '{clean_feed_url}' not found.\n\n{e}") from e
+        raise HTTPException(
+            status_code=404,
+            detail=f"Feed '{clean_feed_url}' not found.\n\n{e}",
+        ) from e
 
     webhooks: list[dict[str, str]] = _get_webhooks(reader)
     current_webhook_url: str = str(reader.get_tag(feed.url, "webhook", "")).strip()
@@ -2244,8 +2477,12 @@ async def get_feed(  # ruff:ignore[complex-structure, too-many-branches, too-man
             current_webhook_name = hook.get("name", "").strip()
             break
 
-    has_blacklist_filters: bool = has_filter_values(get_filter_values_from_reader(reader, feed, "blacklist"))
-    has_whitelist_filters: bool = has_filter_values(get_filter_values_from_reader(reader, feed, "whitelist"))
+    has_blacklist_filters: bool = has_filter_values(
+        get_filter_values_from_reader(reader, feed, "blacklist"),
+    )
+    has_whitelist_filters: bool = has_filter_values(
+        get_filter_values_from_reader(reader, feed, "whitelist"),
+    )
 
     # Only show button if more than 10 entries.
     total_entries: int = reader.get_entry_counts(feed=feed).total or 0
@@ -2254,13 +2491,22 @@ async def get_feed(  # ruff:ignore[complex-structure, too-many-branches, too-man
     # Get entries from the feed.
     if starting_after:
         try:
-            start_after_entry: Entry | None = reader.get_entry((str(feed.url), starting_after))
+            start_after_entry: Entry | None = reader.get_entry(
+                (str(feed.url), starting_after),
+            )
         except FeedNotFoundError as e:
-            raise HTTPException(status_code=404, detail=f"Feed '{clean_feed_url}' not found.\n\n{e}") from e
+            raise HTTPException(
+                status_code=404,
+                detail=f"Feed '{clean_feed_url}' not found.\n\n{e}",
+            ) from e
         except EntryNotFoundError as e:
             current_entries = list(reader.get_entries(feed=clean_feed_url))
             msg: str = f"{e}\n\n{[entry.id for entry in current_entries]}"
-            html: str = create_html_for_feed(reader=reader, entries=current_entries, current_feed_url=clean_feed_url)
+            html: str = create_html_for_feed(
+                reader=reader,
+                entries=current_entries,
+                current_feed_url=clean_feed_url,
+            )
 
             # Get feed and global intervals for error case too
             feed_interval: int | None = None
@@ -2305,14 +2551,25 @@ async def get_feed(  # ruff:ignore[complex-structure, too-many-branches, too-man
                 "current_webhook_name": current_webhook_name,
                 "has_blacklist_filters": has_blacklist_filters,
                 "has_whitelist_filters": has_whitelist_filters,
-                "media_gallery_image_limit": get_feed_media_gallery_image_limit(reader, feed),
+                "media_gallery_image_limit": get_feed_media_gallery_image_limit(
+                    reader,
+                    feed,
+                ),
                 "max_media_gallery_items": 10,
-                "webhook_text_length_limit": get_feed_webhook_text_length_limit(reader, feed),
+                "webhook_text_length_limit": get_feed_webhook_text_length_limit(
+                    reader,
+                    feed,
+                ),
                 "max_webhook_text_length_limit": 4000,
                 "save_sent_webhooks": feed_saves_sent_webhooks(reader, feed),
-                "chromium_installed": is_chromium_installed(),
+                "chromium_installed": chromium_availability_error() is None,
+                "chromium_error": chromium_availability_error(),
             }
-            return templates.TemplateResponse(request=request, name="feed.html", context=context)
+            return templates.TemplateResponse(
+                request=request,
+                name="feed.html",
+                context=context,
+            )
 
     else:
         start_after_entry = None
@@ -2331,7 +2588,11 @@ async def get_feed(  # ruff:ignore[complex-structure, too-many-branches, too-man
         last_entry = entries[-1]
 
     # Create the html for the entries.
-    html: str = create_html_for_feed(reader=reader, entries=entries, current_feed_url=clean_feed_url)
+    html: str = create_html_for_feed(
+        reader=reader,
+        entries=entries,
+        current_feed_url=clean_feed_url,
+    )
 
     delivery_mode: str = get_feed_delivery_mode(reader, feed)
     should_send_embed: bool = delivery_mode == "embed"
@@ -2385,10 +2646,15 @@ async def get_feed(  # ruff:ignore[complex-structure, too-many-branches, too-man
         "webhook_text_length_limit": get_feed_webhook_text_length_limit(reader, feed),
         "max_webhook_text_length_limit": 4000,
         "save_sent_webhooks": feed_saves_sent_webhooks(reader, feed),
-        "chromium_installed": is_chromium_installed(),
+        "chromium_installed": chromium_availability_error() is None,
+        "chromium_error": chromium_availability_error(),
         "messages": message or None,
     }
-    return templates.TemplateResponse(request=request, name="feed.html", context=context)
+    return templates.TemplateResponse(
+        request=request,
+        name="feed.html",
+        context=context,
+    )
 
 
 def create_html_for_feed(  # ruff:ignore[complex-structure, too-many-locals, too-many-branches, too-many-statements]
@@ -2516,7 +2782,11 @@ async def get_add_webhook(request: Request):
     Returns:
     HTMLResponse: The add webhook page.
     """
-    return templates.TemplateResponse(request=request, name="add_webhook.html", context={"request": request})
+    return templates.TemplateResponse(
+        request=request,
+        name="add_webhook.html",
+        context={"request": request},
+    )
 
 
 @dataclass()
@@ -2550,7 +2820,10 @@ def get_data_from_hook_url(hook_name: str, hook_url: str) -> WebhookInfo:
 
     # Keep /webhooks usable even if a malformed webhook URL was saved.
     if not clean_hook_url or not is_url_valid(clean_hook_url):
-        logger.warning("Skipping webhook metadata fetch for invalid URL: %s", clean_hook_url)
+        logger.warning(
+            "Skipping webhook metadata fetch for invalid URL: %s",
+            clean_hook_url,
+        )
         return our_hook
 
     try:
@@ -2619,12 +2892,14 @@ async def get_settings(
             if isinstance(interval_value, int):
                 feed_interval = interval_value
 
-        feed_intervals.append({
-            "feed": feed,
-            "interval": feed_interval,
-            "effective_interval": feed_interval or global_interval,
-            "domain": extract_domain(feed.url),
-        })
+        feed_intervals.append(
+            {
+                "feed": feed,
+                "interval": feed_interval,
+                "effective_interval": feed_interval or global_interval,
+                "domain": extract_domain(feed.url),
+            },
+        )
 
     context = {
         "request": request,
@@ -2634,10 +2909,15 @@ async def get_settings(
         "global_webhook_text_length_limit": global_webhook_text_length_limit,
         "max_webhook_text_length_limit": 4000,
         "feed_intervals": feed_intervals,
-        "chromium_installed": is_chromium_installed(),
+        "chromium_installed": chromium_availability_error() is None,
+        "chromium_error": chromium_availability_error(),
         "messages": message or None,
     }
-    return templates.TemplateResponse(request=request, name="settings.html", context=context)
+    return templates.TemplateResponse(
+        request=request,
+        name="settings.html",
+        context=context,
+    )
 
 
 @app.get("/webhooks", response_class=HTMLResponse)
@@ -2662,11 +2942,18 @@ async def get_webhooks(
             logger.error("Webhook is not a dict: %s", hook)
             continue
 
-        our_hook: WebhookInfo = get_data_from_hook_url(hook_url=hook["url"], hook_name=hook["name"])
+        our_hook: WebhookInfo = get_data_from_hook_url(
+            hook_url=hook["url"],
+            hook_name=hook["name"],
+        )
         hooks_with_data.append(our_hook)
 
     context = {"request": request, "hooks_with_data": hooks_with_data}
-    return templates.TemplateResponse(request=request, name="webhooks.html", context=context)
+    return templates.TemplateResponse(
+        request=request,
+        name="webhooks.html",
+        context=context,
+    )
 
 
 @app.get("/sent_webhooks", response_class=HTMLResponse)
@@ -2691,7 +2978,9 @@ async def get_sent_webhooks(
         records = [record for record in records if record.get("webhook_url") == clean_webhook_url]
 
     records.sort(
-        key=lambda record: str(record.get("last_updated_at") or record.get("last_sent_at") or ""),
+        key=lambda record: str(
+            record.get("last_updated_at") or record.get("last_sent_at") or "",
+        ),
         reverse=True,
     )
 
@@ -2712,7 +3001,11 @@ async def get_sent_webhooks(
         "webhook_names": webhook_names,
         "feed_titles": feed_titles,
     }
-    return templates.TemplateResponse(request=request, name="sent_webhooks.html", context=context)
+    return templates.TemplateResponse(
+        request=request,
+        name="sent_webhooks.html",
+        context=context,
+    )
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -2738,7 +3031,11 @@ def get_index(
     )
 
 
-def make_context_index(request: Request, message: str = "", reader: Reader | None = None):
+def make_context_index(
+    request: Request,
+    message: str = "",
+    reader: Reader | None = None,
+):
     """Create the needed context for the index page.
 
     Args:
@@ -2771,7 +3068,9 @@ def make_context_index(request: Request, message: str = "", reader: Reader | Non
             broken_feeds.append(feed)
             continue
 
-        feed_list.append({"feed": feed, "webhook": webhook, "domain": extract_domain(feed.url)})
+        feed_list.append(
+            {"feed": feed, "webhook": webhook, "domain": extract_domain(feed.url)},
+        )
 
         webhook_list: list[str] = [hook["url"] for hook in hooks]
         if webhook not in webhook_list:
@@ -2855,10 +3154,16 @@ async def update_feed(
     try:
         update_sent_webhooks_for_modified_entries(reader, modified_entries)
     except (AssertionError, ReaderError, HTTPError, OSError, ValueError):
-        logger.exception("Failed to update saved Discord webhooks for manually updated feed: %s", feed_url)
+        logger.exception(
+            "Failed to update saved Discord webhooks for manually updated feed: %s",
+            feed_url,
+        )
 
     logger.info("Manually updated feed: %s", feed_url)
-    return RedirectResponse(url="/feed?feed_url=" + urllib.parse.quote(feed_url), status_code=303)
+    return RedirectResponse(
+        url="/feed?feed_url=" + urllib.parse.quote(feed_url),
+        status_code=303,
+    )
 
 
 @app.get("/export")
@@ -2905,8 +3210,13 @@ async def manual_backup(
     backup_path: Path | None = get_backup_path()
     if backup_path is None:
         message: str = "Git backup is not configured. Set GIT_BACKUP_PATH environment variable to enable backups."
-        logger.warning("Manual git backup attempted but GIT_BACKUP_PATH is not configured")
-        return RedirectResponse(url=f"/?message={urllib.parse.quote(message)}", status_code=303)
+        logger.warning(
+            "Manual git backup attempted but GIT_BACKUP_PATH is not configured",
+        )
+        return RedirectResponse(
+            url=f"/?message={urllib.parse.quote(message)}",
+            status_code=303,
+        )
 
     try:
         commit_state_change(reader, "Manual backup triggered from web UI")
@@ -2916,7 +3226,10 @@ async def manual_backup(
         message: str = f"Failed to create git backup: {e}"
         logger.exception("Manual git backup failed")
 
-    return RedirectResponse(url=f"/?message={urllib.parse.quote(message)}", status_code=303)
+    return RedirectResponse(
+        url=f"/?message={urllib.parse.quote(message)}",
+        status_code=303,
+    )
 
 
 def _get_grouped_feeds(reader: Reader) -> list[dict[str, typing.Any]]:
@@ -2951,17 +3264,21 @@ def _get_grouped_feeds(reader: Reader) -> list[dict[str, typing.Any]]:
 
     grouped: list[dict[str, typing.Any]] = []
     for group_idx, (name, feed_list) in enumerate(feeds_by_webhook.items(), start=1):
-        grouped.append({
-            "name": name,
-            "group_idx": group_idx,
-            "feeds": [{"feed": f, "feed_idx": idx} for idx, f in enumerate(feed_list, start=1)],
-        })
+        grouped.append(
+            {
+                "name": name,
+                "group_idx": group_idx,
+                "feeds": [{"feed": f, "feed_idx": idx} for idx, f in enumerate(feed_list, start=1)],
+            },
+        )
     if orphaned:
-        grouped.append({
-            "name": "Orphaned (no webhook)",
-            "group_idx": len(grouped) + 1,
-            "feeds": [{"feed": f, "feed_idx": idx} for idx, f in enumerate(orphaned, start=1)],
-        })
+        grouped.append(
+            {
+                "name": "Orphaned (no webhook)",
+                "group_idx": len(grouped) + 1,
+                "feeds": [{"feed": f, "feed_idx": idx} for idx, f in enumerate(orphaned, start=1)],
+            },
+        )
 
     return grouped
 
@@ -2990,7 +3307,11 @@ async def get_mass(
         "all_feeds_grouped": _get_grouped_feeds(reader),
         "active_tab": active_tab,
     }
-    return templates.TemplateResponse(request=request, name="mass.html", context=context)
+    return templates.TemplateResponse(
+        request=request,
+        name="mass.html",
+        context=context,
+    )
 
 
 def _create_and_tag_feed(reader: Reader, feed_url: str, webhook_url: str) -> str | None:
@@ -3014,7 +3335,11 @@ def _create_and_tag_feed(reader: Reader, feed_url: str, webhook_url: str) -> str
     global_webhook_text_length_limit: int = coerce_webhook_text_length_limit(
         cast("JSON", reader.get_tag((), "webhook_text_length_limit", 4000)),  # pyright: ignore[reportArgumentType]
     )
-    reader.set_tag(clean_url, "webhook_text_length_limit", cast("JSON", global_webhook_text_length_limit))
+    reader.set_tag(
+        clean_url,
+        "webhook_text_length_limit",
+        cast("JSON", global_webhook_text_length_limit),
+    )
     reader.set_tag(clean_url, "custom_message", default_custom_message)  # pyright: ignore[reportArgumentType]
 
     global_screenshot_layout: str = str(reader.get_tag((), "screenshot_layout", "desktop")).strip().lower()
@@ -3200,9 +3525,18 @@ async def post_mass_create(  # ruff:ignore[complex-structure]
         added_url: str | None = _create_and_tag_feed(reader, url, webhook_url)
         if added_url:
             urls_to_update.append(added_url)
-            results.append({"url": url, "success": False, "feed_url": None, "error": ""})
+            results.append(
+                {"url": url, "success": False, "feed_url": None, "error": ""},
+            )
             continue
-        results.append({"url": url, "success": False, "feed_url": None, "error": "Failed to add feed"})
+        results.append(
+            {
+                "url": url,
+                "success": False,
+                "feed_url": None,
+                "error": "Failed to add feed",
+            },
+        )
 
     # Phase 2: Update feeds in parallel
     if urls_to_update:
@@ -3237,7 +3571,11 @@ async def post_mass_create(  # ruff:ignore[complex-structure]
         "create_results": results,
         "message": f"Created {success_count} of {len(results)} feed(s).",
     }
-    return templates.TemplateResponse(request=request, name="mass.html", context=context)
+    return templates.TemplateResponse(
+        request=request,
+        name="mass.html",
+        context=context,
+    )
 
 
 @app.post("/mass/delete", response_class=HTMLResponse)
@@ -3287,7 +3625,11 @@ async def post_mass_delete(
         "delete_summary": {"deleted": deleted_count, "failed": failed_count},
         "message": f"Deleted {deleted_count} feed(s). {failed_count} failed.",
     }
-    return templates.TemplateResponse(request=request, name="mass.html", context=context)
+    return templates.TemplateResponse(
+        request=request,
+        name="mass.html",
+        context=context,
+    )
 
 
 @app.post("/mass/modify", response_class=HTMLResponse)
@@ -3323,7 +3665,12 @@ async def post_mass_modify(
                 rescheduled_feed_urls.append(url)
         except Exception as e:
             logger.exception("Failed to modify feed %s", url)
-            result: dict[str, str | bool] = {"url": url, "success": False, "error": str(e)[:200], "action_taken": ""}
+            result: dict[str, str | bool] = {
+                "url": url,
+                "success": False,
+                "error": str(e)[:200],
+                "action_taken": "",
+            }
         results.append(result)
 
     modified_count: int = sum(1 for r in results if r["success"])
@@ -3332,7 +3679,11 @@ async def post_mass_modify(
         commit_state_change(reader, f"Mass modify {modified_count} feed(s)")
 
     if rescheduled_feed_urls:
-        background_tasks.add_task(_refresh_feed_schedules, reader, rescheduled_feed_urls)
+        background_tasks.add_task(
+            _refresh_feed_schedules,
+            reader,
+            rescheduled_feed_urls,
+        )
 
     webhooks = _get_webhooks(reader)
 
@@ -3351,7 +3702,11 @@ async def post_mass_modify(
         },
         "message": f"Modified {modified_count} feed(s). {failed_count} failed.",
     }
-    return templates.TemplateResponse(request=request, name="mass.html", context=context)
+    return templates.TemplateResponse(
+        request=request,
+        name="mass.html",
+        context=context,
+    )
 
 
 @app.get("/search", response_class=HTMLResponse)
@@ -3372,7 +3727,11 @@ async def search(
     """
     reader.update_search()
     context = create_search_context(query, reader=reader)
-    return templates.TemplateResponse(request=request, name="search.html", context={"request": request, **context})
+    return templates.TemplateResponse(
+        request=request,
+        name="search.html",
+        context={"request": request, **context},
+    )
 
 
 @app.get("/post_entry", response_class=HTMLResponse)
@@ -3402,7 +3761,10 @@ async def post_entry(
             None,
         )
     else:
-        entry = next((entry for entry in reader.get_entries() if entry.id == entry_id), None)
+        entry = next(
+            (entry for entry in reader.get_entries() if entry.id == entry_id),
+            None,
+        )
 
     if entry is None:
         return HTMLResponse(status_code=404, content=f"Entry '{entry_id}' not found.")
@@ -3412,7 +3774,10 @@ async def post_entry(
 
     # Redirect to the feed page.
     redirect_feed_url: str = entry.feed.url.strip()
-    return RedirectResponse(url=f"/feed?feed_url={urllib.parse.quote(redirect_feed_url)}", status_code=303)
+    return RedirectResponse(
+        url=f"/feed?feed_url={urllib.parse.quote(redirect_feed_url)}",
+        status_code=303,
+    )
 
 
 @app.post("/modify_webhook", response_class=HTMLResponse)
@@ -3456,7 +3821,10 @@ def modify_webhook(
 
             # Check if it has been modified.
             if hook["url"] != new_hook_clean:
-                raise HTTPException(status_code=500, detail="Webhook could not be modified")
+                raise HTTPException(
+                    status_code=500,
+                    detail="Webhook could not be modified",
+                )
 
             webhook_modified = True
 
@@ -3473,11 +3841,17 @@ def modify_webhook(
                     reader.set_tag(feed.url, "webhook", new_hook_clean)  # pyright: ignore[reportArgumentType]
 
     if webhook_modified and old_hook_clean != new_hook_clean:
-        commit_state_change(reader, f"Modify webhook URL from {old_hook_clean} to {new_hook_clean}")
+        commit_state_change(
+            reader,
+            f"Modify webhook URL from {old_hook_clean} to {new_hook_clean}",
+        )
 
     redirect_url: str = redirect_to.strip() or "/webhooks"
     if redirect_to:
-        redirect_url = redirect_url.replace(urllib.parse.quote(old_hook_clean), urllib.parse.quote(new_hook_clean))
+        redirect_url = redirect_url.replace(
+            urllib.parse.quote(old_hook_clean),
+            urllib.parse.quote(new_hook_clean),
+        )
         redirect_url = redirect_url.replace(old_hook_clean, new_hook_clean)
 
     # Redirect to the requested page.
@@ -3563,17 +3937,19 @@ def create_webhook_feed_url_preview(
             and (not resolution_error or will_force_ignore_errors),
         )
 
-        preview_rows.append({
-            "old_url": old_url,
-            "candidate_url": candidate_url,
-            "resolved_url": resolved_url,
-            "has_match": has_match,
-            "will_change": will_change,
-            "target_exists": target_exists,
-            "will_force_overwrite": will_force_overwrite,
-            "will_force_ignore_errors": will_force_ignore_errors,
-            "resolution_error": resolution_error,
-        })
+        preview_rows.append(
+            {
+                "old_url": old_url,
+                "candidate_url": candidate_url,
+                "resolved_url": resolved_url,
+                "has_match": has_match,
+                "will_change": will_change,
+                "target_exists": target_exists,
+                "will_force_overwrite": will_force_overwrite,
+                "will_force_ignore_errors": will_force_ignore_errors,
+                "resolution_error": resolution_error,
+            },
+        )
 
     return preview_rows
 
@@ -3681,7 +4057,11 @@ async def get_webhook_entries_mass_update_preview(
             force_update=force_update,
         ),
     }
-    return templates.TemplateResponse(request=request, name="_webhook_mass_update_preview.html", context=context)
+    return templates.TemplateResponse(
+        request=request,
+        name="_webhook_mass_update_preview.html",
+        context=context,
+    )
 
 
 @app.get("/webhook_entries", response_class=HTMLResponse)
@@ -3727,9 +4107,15 @@ async def get_webhook_entries(  # ruff:ignore[complex-structure, too-many-locals
             break
 
     if not webhook_name:
-        raise HTTPException(status_code=404, detail=f"Webhook not found: {clean_webhook_url}")
+        raise HTTPException(
+            status_code=404,
+            detail=f"Webhook not found: {clean_webhook_url}",
+        )
 
-    hook_info: WebhookInfo = get_data_from_hook_url(hook_name=webhook_name, hook_url=clean_webhook_url)
+    hook_info: WebhookInfo = get_data_from_hook_url(
+        hook_name=webhook_name,
+        hook_url=clean_webhook_url,
+    )
 
     # Get all feeds associated with this webhook
     all_feeds: list[Feed] = list(reader.get_feeds())
@@ -3755,10 +4141,12 @@ async def get_webhook_entries(  # ruff:ignore[complex-structure, too-many-locals
     # Handle pagination
     if starting_after:
         try:
-            start_after_entry: Entry | None = reader.get_entry((
-                starting_after.split("|", maxsplit=1)[0],
-                starting_after.split("|")[1],
-            ))
+            start_after_entry: Entry | None = reader.get_entry(
+                (
+                    starting_after.split("|", maxsplit=1)[0],
+                    starting_after.split("|")[1],
+                ),
+            )
         except (FeedNotFoundError, EntryNotFoundError):
             start_after_entry = None
     else:
@@ -3811,7 +4199,11 @@ async def get_webhook_entries(  # ruff:ignore[complex-structure, too-many-locals
         "message": message,
         **mass_update_context,
     }
-    return templates.TemplateResponse(request=request, name="webhook_entries.html", context=context)
+    return templates.TemplateResponse(
+        request=request,
+        name="webhook_entries.html",
+        context=context,
+    )
 
 
 @app.post("/bulk_change_feed_urls", response_class=HTMLResponse)
@@ -3848,7 +4240,10 @@ async def post_bulk_change_feed_urls(  # ruff:ignore[complex-structure, too-many
 
     webhooks: list[dict[str, str]] = _get_webhooks(reader)
     if not any(hook["url"] == clean_webhook_url for hook in webhooks):
-        raise HTTPException(status_code=404, detail=f"Webhook not found: {clean_webhook_url}")
+        raise HTTPException(
+            status_code=404,
+            detail=f"Webhook not found: {clean_webhook_url}",
+        )
 
     all_feeds: list[Feed] = list(reader.get_feeds())
     webhook_feeds: list[Feed] = []
@@ -3886,7 +4281,9 @@ async def post_bulk_change_feed_urls(  # ruff:ignore[complex-structure, too-many
             continue
 
         old_url: str = str(row["old_url"])
-        new_url: str = str(row["candidate_url"] if row["will_force_ignore_errors"] else row["resolved_url"])
+        new_url: str = str(
+            row["candidate_url"] if row["will_force_ignore_errors"] else row["resolved_url"],
+        )
 
         if old_url == new_url:
             skipped_count += 1
@@ -3923,7 +4320,10 @@ async def post_bulk_change_feed_urls(  # ruff:ignore[complex-structure, too-many
             try:
                 reader.set_entry_read(entry, True)
             except Exception:
-                logger.exception("Failed to mark entry as read after URL change: %s", entry.id)
+                logger.exception(
+                    "Failed to mark entry as read after URL change: %s",
+                    entry.id,
+                )
 
         changed_count += 1
 

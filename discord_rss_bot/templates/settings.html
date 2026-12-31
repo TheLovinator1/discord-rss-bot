@@ -55,7 +55,7 @@
                                         <option value="screenshot"
                                                 {% if global_delivery_mode == "screenshot" %}selected{% endif %}
                                                 {% if not chromium_installed %}disabled{% endif %}>
-                                            Screenshot{% if not chromium_installed %} (Chromium not installed){% endif %}
+                                            Screenshot{% if not chromium_installed %} (Chromium unavailable){% endif %}
                                         </option>
                                         <option value="text"
                                                 {% if global_delivery_mode == "text" %}selected{% endif %}>Text</option>
@@ -85,7 +85,12 @@
                                     Default screenshot viewport for new feeds.
                                     {% if not chromium_installed %}
                                         <span class="d-block mt-1">
-                                            Requires Chromium. Run <code>uv run playwright install chromium</code>.
+                                            Screenshot mode is unavailable: {{ chromium_error }}
+                                            {% if "libatomic.so.1" in chromium_error %}
+                                                On Arch Linux, install <code>libatomic</code> and restart the service.
+                                            {% else %}
+                                                Check the Playwright installation and system dependencies, then restart the service.
+                                            {% endif %}
                                         </span>
                                     {% endif %}
                                 </div>

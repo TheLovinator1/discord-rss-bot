@@ -489,10 +489,15 @@ def test_feed_page_warns_about_rate_limited_feeds() -> None:
     app.dependency_overrides[get_reader_dependency] = lambda: stub
 
     try:
-        with patch("discord_rss_bot.main.create_html_for_feed", return_value=""):
+        with (
+            patch("discord_rss_bot.main.create_html_for_feed", return_value=""),
+            patch("discord_rss_bot.main.chromium_availability_error", return_value="Missing libatomic.so.1"),
+        ):
             response: Response = client.get(url="/feed", params={"feed_url": stub.feed.url})
 
         assert response.status_code == 200, f"/feed failed: {response.text}"
+        assert "Missing libatomic.so.1" in response.text
+        assert "On Arch Linux" in response.text
         assert "Rate limited" in response.text
         assert "next update is delayed" in response.text
     finally:
